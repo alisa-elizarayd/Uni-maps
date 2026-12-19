@@ -9,6 +9,12 @@
   "theme_color": "#f5f1eb",
   "icons": [
     {
+      "src": "uni-touch-v2.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
       "src": "icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
