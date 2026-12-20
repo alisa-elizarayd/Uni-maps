@@ -834,7 +834,17 @@
   <p class="text-xs text-[#737373] mt-2">✨ Выберите цвет для текущей заметки</p>
 </div>
 
-    <div class="hint-box mt-5 p-3">
+    <div class="mt-4 pt-3 border-t border-[#D4D4D4]">
+<label for="uniLineStyle" class="block text-sm font-medium text-[#404040]">Соединительные линии</label>
+<select id="uniLineStyle" class="mt-2 w-full rounded-xl border border-[#D4D4D4] bg-[#FAFAFA] px-3 py-2 text-sm">
+<option value="original">Original — исходный пунктир</option>
+<option value="straight">Straight — прямая</option>
+<option value="smooth">Smooth — плавная S-образная</option>
+<option value="orthogonal">Orthogonal — прямоугольная</option>
+<option value="rounded">Rounded elbow — скруглённая</option>
+<option value="dotted">Dotted — точечная</option>
+</select></div>
+<div class="hint-box mt-5 p-3">
       <p class="text-sm font-semibold text-[#525252]">📋 Формат для ИИ</p>
       <textarea id="syntaxTemplate" readonly class="mt-2 w-full h-48 rounded-xl border border-[#D4D4D4] bg-[#FAFAFA] p-2 text-xs text-[#404040]">Ты — помощник для создания ментальных карт в формате Уни-карты.
 
@@ -1819,21 +1829,42 @@ function applyHorizontalLayout() {
   });
 }
 
+const uniLineSelect = document.getElementById("uniLineStyle");
+try { const saved = localStorage.getItem("uni_connection_style"); if ([...uniLineSelect.options].some(o => o.value === saved)) uniLineSelect.value = saved; } catch(e) {}
+uniLineSelect.addEventListener("change", () => {
+  try { localStorage.setItem("uni_connection_style", uniLineSelect.value); } catch(e) {}
+  renderLines();
+});
+function uniConnectionPath(x,y,X,Y,style) {
+  const dx=X-x, dy=Y-y, horizontal=Math.abs(dx)>=Math.abs(dy);
+  const original = `M ${x} ${y} C ${x+dx*.35} ${y}, ${x+dx*.65} ${Y}, ${X} ${Y}`;
+  if(style==="straight") return `M ${x} ${y} L ${X} ${Y}`;
+  if(style==="smooth" || style==="dotted") return horizontal ? `M ${x} ${y} C ${x+dx*.5} ${y}, ${x+dx*.5} ${Y}, ${X} ${Y}` : `M ${x} ${y} C ${x} ${y+dy*.5}, ${X} ${y+dy*.5}, ${X} ${Y}`;
+  if(style==="orthogonal" || style==="rounded") {
+    const points=horizontal?[[x,y],[x+dx/2,y],[x+dx/2,Y],[X,Y]]:[[x,y],[x,y+dy/2],[X,y+dy/2],[X,Y]];
+    if(style==="orthogonal") return "M "+points.map(p=>p.join(" ")).join(" L ");
+    let d="M "+points[0].join(" ");
+    for(let i=1;i<points.length-1;i++){
+      const a=points[i-1],b=points[i],c=points[i+1], l1=Math.hypot(b[0]-a[0],b[1]-a[1]),l2=Math.hypot(c[0]-b[0],c[1]-b[1]),r=Math.min(18,l1/2,l2/2);
+      if(!r){d+=" L "+b.join(" ");continue;}
+      const p=b.map((v,j)=>v+(a[j]-v)*r/l1),q=b.map((v,j)=>v+(c[j]-v)*r/l2);
+      d+=" L "+p.join(" ")+" Q "+b.join(" ")+" "+q.join(" ");
+    }
+    return d+" L "+points[3].join(" ");
+  }
+  return original;
+}
 function renderLines() {
-  const parts = [];
+  const parts = [], style=uniLineSelect.value;
   state.nodes.forEach(node => {
-    // Пропускаем plain-text узлы (у них нет линий)
-    if (node.isPlainText) return;
-    if (!node.parentId) return;
-    const parent = state.nodes.get(node.parentId);
-    if (parent.isPlainText) return;
-    const c1x = parent.x + (node.x - parent.x) * 0.35;
-    const c1y = parent.y;
-    const c2x = parent.x + (node.x - parent.x) * 0.65;
-    const c2y = node.y;
-    parts.push(`<path class="line" d="M ${parent.x} ${parent.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${node.x} ${node.y}" />`);
+    if (node.isPlainText || !node.parentId) return;
+    const parent=state.nodes.get(node.parentId);
+    if (!parent || parent.isPlainText) return;
+    const d=uniConnectionPath(parent.x,parent.y,node.x,node.y,style);
+    const dash=style==="original"?"4 4":style==="dotted"?"1 7":"none";
+    parts.push(`<path class="line" d="${d}" style="stroke-dasharray:${dash};stroke-width:2;stroke-linecap:${style==="dotted"?"round":"butt"};stroke-linejoin:round" />`);
   });
-  edgesSvg.innerHTML = parts.join("");
+  edgesSvg.innerHTML=parts.join("");
 }
 
 // function renderNodes() {
