@@ -704,6 +704,8 @@ body.uni-exporting .uni-branch-toggle,body.uni-exporting .uni-note-count,body.un
 .uni-intro-footer{flex-shrink:0;padding:12px 18px;border-top:1px solid #e5e5e5;background:#fafafa}
 #closeIntroBtn{display:block;width:100%;min-height:44px;margin:0;touch-action:manipulation}
 body.uni-intro-open #exportContainer{visibility:hidden!important}
+@media(min-width:701px){#openIntroBtn{right:210px;top:20px}}
+@media(min-width:701px) and (max-width:950px){#openIntroBtn{right:20px;top:80px}}
 body.uni-exporting #uniPanelToggle{visibility:hidden!important}
 @media(max-width:700px){
   #uniEditorPanel{position:absolute;z-index:60;top:0;bottom:0;left:0;width:min(88vw,390px);max-width:100%;min-width:0;box-sizing:border-box;padding-top:calc(68px + env(safe-area-inset-top));padding-bottom:calc(16px + env(safe-area-inset-bottom));box-shadow:6px 0 24px #0002;overscroll-behavior:contain}
