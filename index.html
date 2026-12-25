@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Уни-карты</title>
   <link rel="manifest" href="./manifest.webmanifest?v=3">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/uni-icon-180-v3.png">
@@ -677,9 +677,66 @@
 #uniPanelToggle{position:absolute;top:12px;left:12px;z-index:45;display:flex;align-items:center;gap:6px;min-height:44px;padding:8px 12px;border:1px solid #d4d4d4;border-radius:12px;background:#fafafa;color:#404040;font:500 12px system-ui;box-shadow:0 2px 8px #0001;touch-action:manipulation;white-space:nowrap;cursor:pointer}
 #uniPanelToggle:focus-visible{outline:2px solid #737373;outline-offset:2px}
 @media(max-width:600px){#uniEditorPanel{min-width:0;width:min(78vw,390px);max-width:78vw;flex-shrink:0}#uniPanelToggle{left:6px;padding:8px}#uniPanelToggle span{display:none}}
+ 
+#uniViewTools{position:absolute;z-index:44;bottom:14px;left:12px;right:80px;max-width:780px;padding:8px;display:flex;flex-direction:column;gap:6px;border:1px solid #d4d4d4;border-radius:16px;background:#fafafaed;box-shadow:0 3px 14px #0001;font:12px system-ui;color:#404040}
+#uniViewTools .uni-row{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+#uniViewTools button,#uniViewTools select{min-height:44px;border:1px solid #d4d4d4;background:white;border-radius:9px;padding:6px 9px;cursor:pointer;touch-action:manipulation;color:#404040;font:inherit}
+#uniViewTools button:disabled{opacity:.42;cursor:default}
+#uniViewTools button:focus-visible,#uniViewTools select:focus-visible,.uni-branch-toggle:focus-visible{outline:2px solid #737373;outline-offset:2px}
+#uniViewTools .uni-path{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+#uniViewTools[data-compact="true"] .uni-options{display:none}
+.uni-branch-toggle{position:absolute;z-index:8;right:-12px;bottom:-12px;min-width:30px;height:30px;padding:0 5px;border:1px solid #aaa;border-radius:15px;background:#fff;color:#404040;font:600 12px system-ui;cursor:pointer;touch-action:manipulation;box-shadow:0 2px 6px #0002}
+.uni-note-count{position:absolute;top:-9px;right:-7px;background:#fff0aa;color:#594b26;border-radius:9px;border:1px solid #ddca82;padding:2px 5px;font:600 10px system-ui;pointer-events:none}
+body.uni-exporting .uni-branch-toggle,body.uni-exporting .uni-note-count,body.uni-exporting #uniViewTools{visibility:hidden!important}
+@media(max-width:600px){#uniViewTools{bottom:8px;left:6px;right:62px;padding:5px;max-height:42vh;overflow:auto}#uniViewTools button,#uniViewTools select{min-height:44px;padding:5px}}
+
+/* Mobile chrome: full-width canvas, overlay editor, safe-area-aware controls. */
+#uniApp{width:100%;height:100%;height:100dvh;display:flex;position:relative;overflow:hidden}
+#uniEditorPanel{flex-shrink:0}
+#uniWorkspace{flex:1;min-width:0;position:relative}
+#introModal{z-index:11000;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));box-sizing:border-box}
+#introModal .onboarding-panel{width:min(100%,500px);max-height:100%;margin:0;padding:0;display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;border-radius:22px}
+.uni-intro-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid #e5e5e5;flex-shrink:0}
+.uni-intro-head h2{margin:0;font-size:clamp(16px,4vw,20px);line-height:1.3}
+#uniIntroX{width:44px;height:44px;flex-shrink:0;border:1px solid #d4d4d4;border-radius:12px;background:white;color:#404040;font-size:25px;line-height:1;touch-action:manipulation}
+.uni-intro-body{min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:4px 18px 14px;touch-action:pan-y}
+.uni-intro-body ul{margin-bottom:0}
+.uni-intro-footer{flex-shrink:0;padding:12px 18px;border-top:1px solid #e5e5e5;background:#fafafa}
+#closeIntroBtn{display:block;width:100%;min-height:44px;margin:0;touch-action:manipulation}
+body.uni-intro-open #exportContainer{visibility:hidden!important}
+@media(min-width:701px){#openIntroBtn{right:210px;top:20px}}
+@media(min-width:701px) and (max-width:950px){#openIntroBtn{right:20px;top:80px}}
+body.uni-exporting #uniPanelToggle{visibility:hidden!important}
+@media(max-width:700px){
+  #uniEditorPanel{position:absolute;z-index:60;top:0;bottom:0;left:0;width:min(88vw,390px);max-width:100%;min-width:0;box-sizing:border-box;padding-top:calc(68px + env(safe-area-inset-top));padding-bottom:calc(16px + env(safe-area-inset-bottom));box-shadow:6px 0 24px #0002;overscroll-behavior:contain}
+  #uniWorkspace{width:100%;flex:1 1 100%}
+  #uniPanelToggle{position:fixed;top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));z-index:110;min-height:44px;padding:8px 10px}
+  #uniPanelToggle span{display:inline}
+  #exportContainer{top:max(8px,env(safe-area-inset-top))!important;right:max(8px,env(safe-area-inset-right))!important;z-index:100!important}
+  #exportContainer>button{min-height:44px;padding:8px 12px!important;font-size:12px!important}
+  #exportContainer>div{max-width:calc(100vw - 24px);max-height:65dvh;overflow:auto}
+  #openIntroBtn{top:calc(max(8px,env(safe-area-inset-top)) + 54px);right:max(8px,env(safe-area-inset-right));z-index:46}
+  #uniViewTools{bottom:calc(8px + env(safe-area-inset-bottom));left:max(6px,env(safe-area-inset-left));right:62px;max-height:34dvh;overflow:auto;overscroll-behavior:contain}
+  #uniViewTools .uni-row{gap:4px}
+  #uniViewTools .uni-path{flex-basis:100%;order:5}
+  #uniViewTools button,#uniViewTools select{font-size:11px;padding:5px 7px;min-height:44px}
+  #uniWorkspace .zoom-controls{bottom:calc(12px + env(safe-area-inset-bottom))}
+  #uniApp.uni-drawer-open #uniWorkspace #uniViewTools,#uniApp.uni-drawer-open #uniWorkspace .zoom-controls,#uniApp.uni-drawer-open #openIntroBtn{visibility:hidden}
+  #uniDrawerBackdrop{display:none;position:absolute;inset:0;z-index:55;border:0;background:#0003;touch-action:manipulation}
+  #uniApp.uni-drawer-open #uniDrawerBackdrop:not([hidden]){display:block}
+}
+@media(min-width:701px){#uniDrawerBackdrop{display:none!important}}
+
+/* Compact navigation is a single touch-sized pill, not a full-width strip. */
+#uniViewTools[data-compact="true"]{right:auto;width:max-content;max-width:calc(100% - 88px);padding:0;border:0;border-radius:999px;gap:0;overflow:visible;background:transparent;box-shadow:none}
+#uniViewTools[data-compact="true"] .uni-row{flex-wrap:nowrap;gap:0}
+#uniViewTools[data-compact="true"] .uni-row:first-child>:not(#uniViewCompact){display:none}
+#uniViewTools[data-compact="true"] .uni-options{display:none}
+#uniViewTools[data-compact="true"] #uniViewCompact{min-width:44px;min-height:44px;padding:8px 14px;border:1px solid #d4d4d4;border-radius:999px;background:#fafafaed;box-shadow:0 2px 8px #0001;font:600 12px system-ui;white-space:nowrap}
+#uniViewCompact{margin-left:auto}
 </style></head>
 <body>
-<div class="h-full w-full flex">
+<div id="uniApp" class="h-full w-full flex">
   <aside id="uniEditorPanel" class="panel w-[390px] max-w-[48vw] min-w-[310px] p-4 overflow-y-auto">
     <h1 class="text-2xl font-semibold text-[#404040]">🦅 Уни-карты</h1>
     <p class="text-xs text-[#737373] mt-0.5">by @elizarayd • версия "Lola"</p>
@@ -868,6 +925,7 @@
 - Названия узлов: до 75 символов
 - @NOTE:ID| — стикер рядом с ранее объявленным узлом (ID: MAIN, 1, 1.1 и т.д.)
 - @NOTE:ID:цвет| — цвет: yellow, pink, blue, green, purple, orange, mint, white, gray
+- @COLLAPSE:ID — свернуть ветку при импорте (узел должен быть объявлен раньше)
 - Несколько заметок для одного узла разрешены; каждая до 2000 символов
 - Для переноса строки внутри заметки используй \n (два символа), для обратной косой черты — \\
 - Без пояснений, только формат
@@ -880,7 +938,8 @@
     <p id="status" class="mt-4 text-xs text-[#737373]"></p>
   </aside>
 
-  <main class="flex-1 relative" style="min-width:0">
+  <button id="uniDrawerBackdrop" type="button" aria-label="Закрыть панель" hidden></button>
+  <main id="uniWorkspace" class="flex-1 relative" style="min-width:0">
     <button id="uniPanelToggle" type="button" aria-controls="uniEditorPanel" aria-expanded="true" title="Hide panel"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg><span>Hide panel</span></button>
     <button id="openIntroBtn" class="intro-trigger-btn" title="Инструкция">🦅</button>
     <div id="mapShell" class="map-shell h-full w-full">
@@ -893,6 +952,24 @@
       <div id="snapOff" class="snap-off">Snap выключен (Shift)</div>
       <div id="selectionRect" class="selection-rect"></div>
     </div>
+    <section id="uniViewTools" aria-label="Навигация карты">
+      <div class="uni-row">
+        <button id="uniViewBack" type="button" title="Выйти на уровень выше">← Back</button>
+        <button id="uniViewOverview" type="button" title="Вернуться ко всей карте">Overview</button>
+        <span id="uniViewPath" class="uni-path" aria-live="polite">Overview</span>
+        <button id="uniViewFit" type="button" title="Уместить видимую карту">Fit</button>
+        <button id="uniViewCompact" type="button" aria-expanded="true" aria-controls="uniViewOptions" aria-label="Свернуть панель навигации" title="Свернуть панель">⌄</button>
+      </div>
+      <div id="uniViewOptions" class="uni-row uni-options">
+        <button id="uniViewFold" type="button">Collapse</button>
+        <button id="uniViewCollapseAll" type="button">Collapse all</button>
+        <button id="uniViewExpandAll" type="button">Expand all</button>
+        <button id="uniViewFocus" type="button">Focus</button>
+        <select id="uniViewNotes" aria-label="Видимость заметок"><option value="all">All notes</option><option value="selected">Selected notes</option><option value="hidden">Hide notes</option></select>
+        <select id="uniViewLayout" aria-label="Раскладка"><option value="manual">Manual layout</option><option value="tree">Tree</option><option value="radial">Radial</option><option value="clusters">Clusters</option><option value="outline">Outline</option></select>
+        <button id="uniViewArrange" type="button">Reflow</button>
+      </div>
+    </section>
     <div class="zoom-controls">
       <button id="zoomIn" class="zoom-btn">+</button>
       <button id="zoomOut" class="zoom-btn">-</button>
@@ -900,13 +977,16 @@
   </main>
 </div>
 
-<div id="introModal" class="onboarding-modal">
+<div id="introModal" class="onboarding-modal" role="dialog" aria-modal="true" aria-labelledby="uniIntroTitle" aria-hidden="true">
   <div class="onboarding-panel">
-    <h2 class="text-xl font-semibold text-[#404040]">🦅 Добро пожаловать в Уни-карты</h2>
-    <ul class="mt-3 list-disc pl-5 text-[#525252] space-y-2">
+    <header class="uni-intro-head"><h2 id="uniIntroTitle" class="font-semibold text-[#404040]">🦅 Добро пожаловать в Уни-карты</h2><button id="uniIntroX" type="button" aria-label="Закрыть инструкцию">×</button></header>
+    <div class="uni-intro-body"><ul class="mt-3 list-disc pl-5 text-[#525252] space-y-2">
       <li>Вставьте конспект → «Собрать карту»</li>
       <li>Перетаскивайте узлы, меняйте размер (8 хендлов по краям и углам)</li>
       <li>Двойной клик по узлу — редактирование текста с форматированием B/I/U</li>
+      <li>Панель навигации: Collapse / Expand — свернуть ветвь; Focus — изучить только выбранную ветвь; Overview — вернуться к карте.</li>
+      <li>Selected notes — заметки выбранного узла; Hide notes — только структура. Tree / Radial / Clusters / Outline — автоматические раскладки; Manual — свободное расположение.</li>
+      <li>Fit — показать видимую область целиком. JSON сохраняет всю карту, PNG/PDF — видимую часть.</li>
       <li><strong>Новое!</strong> Кнопка «📝 Текст» — создаёт свободный текстовый блок без фона</li>
       <li><strong>Новое!</strong> Кнопки A+/A- рядом с B/I/U меняют размер шрифта (8-128pt)</li>
       <li>Ctrl/Cmd + / - для изменения размера шрифта, Ctrl+0 для сброса</li>
@@ -914,8 +994,8 @@
       <li>Shift при перетаскивании — отключает прилипание</li>
       <li>Нажмите на пустой круг в палитре → выберите любой цвет → сохраните в палитру</li>
       <li>Экспорт — кнопка 💻➡️ справа вверху</li>
-    </ul>
-    <button id="closeIntroBtn" class="mt-5 w-full rounded-full bg-[#525252] text-white py-2 cursor-pointer">🐺 Понятно</button>
+    </ul></div>
+    <footer class="uni-intro-footer"><button id="closeIntroBtn" type="button" class="w-full rounded-full bg-[#525252] text-white py-2 cursor-pointer">🐺 Понятно</button></footer>
   </div>
 </div>
 
@@ -996,6 +1076,8 @@ function saveMapToLocalStorage() {
     const mapData = {
       nodes: [],
       rootId: state.rootId,
+      noteMode: state.noteMode,
+      layoutMode: state.layoutMode,
       idCounter: state.idCounter,
       panX: state.panX,
       panY: state.panY,
@@ -1018,6 +1100,7 @@ function saveMapToLocalStorage() {
         isPlainText: node.isPlainText,
         isSticker: !!node.isSticker,
         noteAnchorId: node.noteAnchorId || null,
+        collapsed: !!node.collapsed,
         fontSize: node.fontSize,
         shape: node.shape
       });
@@ -1071,6 +1154,8 @@ function loadMapFromLocalStorage() {
     
     // Восстанавливаем остальное состояние
     state.rootId = mapData.rootId;
+    state.noteMode = uniValidNotes(mapData.noteMode);
+    state.layoutMode = uniValidLayout(mapData.layoutMode);
     state.idCounter = mapData.idCounter;
     state.panX = mapData.panX;
     state.panY = mapData.panY;
@@ -1104,6 +1189,8 @@ function saveToHistory() {
     const snapshot = {
       nodes: JSON.parse(JSON.stringify(Array.from(state.nodes.entries()))),
       rootId: state.rootId,
+      noteMode: state.noteMode,
+      layoutMode: state.layoutMode,
       idCounter: state.idCounter,
       panX: state.panX,
       panY: state.panY,
@@ -1139,6 +1226,9 @@ function restoreFromSnapshot(snapshot) {
     
     // Восстанавливаем остальные поля
     state.rootId = snapshot.rootId;
+    state.focusId = null;
+    state.noteMode = uniValidNotes(snapshot.noteMode);
+    state.layoutMode = uniValidLayout(snapshot.layoutMode);
     state.idCounter = snapshot.idCounter;
     state.panX = snapshot.panX;
     state.panY = snapshot.panY;
@@ -1174,6 +1264,8 @@ function undo() {
     const currentSnapshot = {
       nodes: JSON.parse(JSON.stringify(Array.from(state.nodes.entries()))),
       rootId: state.rootId,
+      noteMode: state.noteMode,
+      layoutMode: state.layoutMode,
       idCounter: state.idCounter,
       panX: state.panX,
       panY: state.panY,
@@ -1215,6 +1307,8 @@ function redo() {
     const currentSnapshot = {
       nodes: JSON.parse(JSON.stringify(Array.from(state.nodes.entries()))),
       rootId: state.rootId,
+      noteMode: state.noteMode,
+      layoutMode: state.layoutMode,
       idCounter: state.idCounter,
       panX: state.panX,
       panY: state.panY,
@@ -1256,6 +1350,8 @@ function exportMapToJSON() {
     const mapData = {
       nodes: [],
       rootId: state.rootId,
+      noteMode: state.noteMode,
+      layoutMode: state.layoutMode,
       idCounter: state.idCounter,
       panX: state.panX,
       panY: state.panY,
@@ -1279,6 +1375,7 @@ function exportMapToJSON() {
         isPlainText: node.isPlainText,
         isSticker: !!node.isSticker,
         noteAnchorId: node.noteAnchorId || null,
+        collapsed: !!node.collapsed,
         fontSize: node.fontSize,
         shape: node.shape
       });
@@ -1346,6 +1443,8 @@ function importMapFromJSON(file) {
       });
       
       state.rootId = mapData.rootId;
+    state.noteMode = uniValidNotes(mapData.noteMode);
+    state.layoutMode = uniValidLayout(mapData.layoutMode);
       state.idCounter = mapData.idCounter || state.idCounter;
       state.panX = mapData.panX || 0;
       state.panY = mapData.panY || 0;
@@ -1476,6 +1575,9 @@ let isUndoRedoAction = false; // Флаг, чтобы не сохранять п
 const state = {
   nodes: new Map(),
   rootId: null,
+  focusId: null,
+  noteMode: "all",
+  layoutMode: "manual",
   selectedIds: new Set(),
   primarySelectedId: null,
   idCounter: 1,
@@ -1601,6 +1703,9 @@ function clearMapData() {
   saveToHistory();
   state.nodes.clear();
   state.rootId = null;
+  state.focusId = null;
+  state.noteMode = "all";
+  state.layoutMode = "manual";
   state.selectedIds.clear();
   state.primarySelectedId = null;
   state.idCounter = 1;
@@ -1650,6 +1755,13 @@ function parseStrictSyntax(inputText) {
   const idRegistry = new Set();
   let mainSeen = false;
   rows.forEach((row, index) => {
+    const collapse = row.match(/^@COLLAPSE:(MAIN|\d+(?:\.\d+)*)$/i);
+    if (collapse) {
+      const anchor = collapse[1].toUpperCase();
+      if (!idRegistry.has(anchor)) throw new Error("Строка " + (index + 1) + ": сначала объявите узел @" + anchor);
+      parsed.push({ kind: "collapse", anchor });
+      return;
+    }
     const note = row.match(/^@NOTE:(MAIN|\d+(?:\.\d+)*)(?::([a-z]+))?\|\s*(.*)$/i);
     if (note) {
       const anchor = note[1].toUpperCase();
@@ -1685,6 +1797,201 @@ function parseStrictSyntax(inputText) {
   });
   if (!mainSeen) throw new Error("Не найдена @MAIN| ...");
   return parsed;
+}
+
+// SMART NAVIGATION CORE — pure functions, covered by regression tests.
+function uniValidNotes(value) { return ["all","selected","hidden"].includes(value) ? value : "all"; }
+function uniValidLayout(value) { return ["manual","tree","radial","clusters","outline"].includes(value) ? value : "manual"; }
+function uniTreeIds(nodes, root, respectCollapse = true) {
+  const ids = new Set(), stack = root ? [root] : [];
+  while (stack.length) {
+    const id = stack.pop(), node = nodes.get(id);
+    if (!node || ids.has(id)) continue;
+    ids.add(id);
+    if (!respectCollapse || !node.collapsed) {
+      for (let i=(node.children || []).length-1;i>=0;i--) stack.push(node.children[i]);
+    }
+  }
+  return ids;
+}
+function uniVisibility(nodes, root, focus, noteMode, selection) {
+  const tree = uniTreeIds(nodes, focus || root), result = new Set(tree);
+  for (const n of nodes.values()) {
+    if (n.isSticker) {
+      if (noteMode === "hidden") { result.delete(n.id); continue; }
+      if (n.noteAnchorId && nodes.has(n.noteAnchorId)) {
+        if (tree.has(n.noteAnchorId) && (noteMode === "all" || selection.has(n.noteAnchorId) || selection.has(n.id))) result.add(n.id);
+      } else if (!focus) result.add(n.id);
+    } else if (!focus && !n.parentId && n.id !== root) result.add(n.id);
+  }
+  return result;
+}
+// Coordinates use node centers. Each attached-note group has a reserved rectangle.
+function uniLayoutPositions(nodes, root, mode, noteMode) {
+  const ids = uniTreeIds(nodes, root), output = new Map();
+  if (!ids.size) return output;
+  const groups = new Map(), notes = new Map();
+  if (noteMode !== "hidden") for (const n of nodes.values()) {
+    if (n.isSticker && ids.has(n.noteAnchorId)) {
+      if (!notes.has(n.noteAnchorId)) notes.set(n.noteAnchorId, []);
+      notes.get(n.noteAnchorId).push(n);
+    }
+  }
+  const size = n => ({w: Math.max(n.isSticker?160:110, Math.min(420, Number(n.width)||156)), h: Math.max(n.isSticker?120:48, Number(n.height)||64)});
+  for (const id of ids) {
+    const n=nodes.get(id), {w,h}=size(n), list=notes.get(id)||[];
+    const nw=list.reduce((m,v)=>Math.max(m,size(v).w),0);
+    const nh=list.reduce((sum,v)=>sum+size(v).h+16,0)-(list.length?16:0);
+    groups.set(id,{w:w+(nw?42+nw:0),h:Math.max(h,nh)+38,nodeW:w,list,nh});
+  }
+  const kids=id=>(nodes.get(id).children||[]).filter(v=>ids.has(v));
+  function put(id,left,top) {
+    const g=groups.get(id), cy=top+g.h/2;
+    output.set(id,{x:left+g.nodeW/2,y:cy});
+    let y=cy-g.nh/2;
+    for(const n of g.list){const z=size(n); output.set(n.id,{x:left+g.nodeW+42+z.w/2,y:y+z.h/2});y+=z.h+16;}
+  }
+  function outline(branch) {
+    let y=0, width=0; const rows=[];
+    function visit(id,depth){const g=groups.get(id), x=depth*48;rows.push({id,x,y});y+=g.h+14;width=Math.max(width,x+g.w);kids(id).forEach(c=>visit(c,depth+1));}
+    visit(branch,0);return {rows,width,height:y};
+  }
+  if(mode==="outline"){
+    for(const q of outline(root).rows)put(q.id,q.x,q.y);
+  }else if(mode==="clusters"){
+    const g=groups.get(root), branches=kids(root).map(outline);
+    const maxW=Math.max(g.w,...branches.map(b=>b.width));
+    put(root,maxW/2-g.w/2,0);
+    let y=g.h+100;
+    for(let i=0;i<branches.length;i+=2){
+      const pair=branches.slice(i,i+2);
+      pair.forEach((b,j)=>b.rows.forEach(q=>put(q.id,(j?maxW+110:0)+q.x,y+q.y)));
+      y+=Math.max(...pair.map(b=>b.height))+100;
+    }
+  }else if(mode==="radial"){
+    const weight=new Map(), polar=[];
+    function measure(id){const c=kids(id),w=c.length?c.reduce((sum,v)=>sum+measure(v),0):1;weight.set(id,w);return w;}
+    measure(root);
+    function walk(id,depth,a,b){polar.push({id,depth,angle:(a+b)/2});let start=a;for(const c of kids(id)){const end=start+(b-a)*weight.get(c)/weight.get(id);walk(c,depth+1,start,end);start=end;}}
+    walk(root,0,-Math.PI,Math.PI);
+    const pitch=Math.max(...Array.from(groups.values(),g=>Math.max(g.w,g.h)))+80;
+    // Expand ring spacing until the bounding rectangles do not overlap.
+    let scale=1, rects=[];
+    for(let attempt=0;attempt<80;attempt++){
+      rects=polar.map(p=>{const g=groups.get(p.id),r=p.depth*pitch*scale;return {...p,x:Math.cos(p.angle)*r-g.w/2,y:Math.sin(p.angle)*r-g.h/2,w:g.w,h:g.h};});
+      const clash=rects.some((a,i)=>rects.slice(i+1).some(b=>a.x<b.x+b.w+24&&b.x<a.x+a.w+24&&a.y<b.y+b.h+24&&b.y<a.y+a.h+24));
+      if(!clash)break;
+      scale*=1.35;
+      if(attempt===79)return uniLayoutPositions(nodes,root,"tree",noteMode);
+    }
+    rects.forEach(q=>put(q.id,q.x,q.y));
+  }else{
+    const cols=[], depths=new Map(), spans=new Map();
+    function measure(id,d){const g=groups.get(id);depths.set(id,d);cols[d]=Math.max(cols[d]||0,g.w);const c=kids(id), children=c.reduce((sum,v)=>sum+measure(v,d+1),0)+Math.max(0,c.length-1)*24;const h=Math.max(g.h,children);spans.set(id,h);return h;}
+    measure(root,0);const xs=[0];for(let i=1;i<cols.length;i++)xs[i]=xs[i-1]+cols[i-1]+100;
+    function place(id,top){const g=groups.get(id),span=spans.get(id),c=kids(id);put(id,xs[depths.get(id)],top+(span-g.h)/2);const total=c.reduce((sum,v)=>sum+spans.get(v),0)+Math.max(0,c.length-1)*24;let y=top+(span-total)/2;for(const v of c){place(v,y);y+=spans.get(v)+24;}}
+    place(root,0);
+  }
+  // Park detached canvas objects in a separate lane, without changing their text or sizes.
+  const free=[...nodes.values()].filter(n=>n.id!==root&&!n.parentId&&(!n.isSticker||!n.noteAnchorId||!nodes.has(n.noteAnchorId))&&(!n.isSticker||noteMode!=="hidden"));
+  if(free.length){
+    const right=Math.max(...[...output].map(([id,p])=>p.x+size(nodes.get(id)).w/2));
+    let y=Math.min(...[...output].map(([id,p])=>p.y-size(nodes.get(id)).h/2));
+    for(const n of free){const z=size(n);output.set(n.id,{x:right+100+z.w/2,y:y+z.h/2});y+=z.h+40;}
+  }
+  const origin={...output.get(root)};for(const p of output.values()){p.x-=origin.x;p.y-=origin.y;}
+  return output;
+}
+// END SMART NAVIGATION CORE
+function uniVisible(){return uniVisibility(state.nodes,state.rootId,state.nodes.has(state.focusId)?state.focusId:null,state.noteMode,state.selectedIds);}
+function uniNormalizeSelection(){
+  if(state.focusId&&!state.nodes.has(state.focusId))state.focusId=null;
+  const visible=uniVisible();
+  const ids=[...state.selectedIds].filter(id=>visible.has(id));
+  if(ids.length!==state.selectedIds.size)setSelection(ids,state.primarySelectedId);
+}
+function uniReflowIfActive(){
+  if(state.layoutMode==="manual")return;
+  const positions=uniLayoutPositions(state.nodes,state.rootId,state.layoutMode,state.noteMode);
+  for(const [id,p] of positions){const n=state.nodes.get(id);n.x=p.x;n.y=p.y;}
+}
+function uniAfterImport(parsed,tokens){
+  const fold=parsed.filter(p=>p.kind==="collapse");
+  const count=parsed.filter(p=>!p.kind).length, noteCount=parsed.filter(p=>p.kind==="note").length;
+  if(count>28||noteCount>18){
+    state.layoutMode="tree";state.noteMode="selected";
+    if(!fold.length)for(const id of state.nodes.get(state.rootId).children){const n=state.nodes.get(id);if(n.children.length)n.collapsed=true;}
+  }
+  for(const p of fold){const n=state.nodes.get(tokens.get(p.anchor));if(n)n.collapsed=true;}
+  if(fold.length&&state.layoutMode==="manual")state.layoutMode="tree";
+  uniReflowIfActive();
+}
+function uniFit(){
+  const nodes=[...uniVisible()].map(id=>state.nodes.get(id)).filter(Boolean);
+  if(!nodes.length)return;
+  const minX=Math.min(...nodes.map(n=>n.x-n.width/2)),maxX=Math.max(...nodes.map(n=>n.x+n.width/2));
+  const minY=Math.min(...nodes.map(n=>n.y-n.height/2)),maxY=Math.max(...nodes.map(n=>n.y+n.height/2));
+  const box=mapShell.getBoundingClientRect(), toolbar=document.getElementById("uniViewTools");
+  const usableH=Math.max(100,box.height-(toolbar?.offsetHeight||100)-80),usableW=Math.max(100,box.width-70);
+  state.scale=Math.max(.03,Math.min(1.25,usableW/Math.max(1,maxX-minX+60),usableH/Math.max(1,maxY-minY+60)));
+  state.panX=box.width/2-(minX+maxX)/2*state.scale;
+  state.panY=50+usableH/2-(minY+maxY)/2*state.scale;
+  updateTransform();
+}
+function uniSyncTools(){
+  const chosen=state.nodes.get(state.primarySelectedId), selected=chosen&&!chosen.isSticker&&!chosen.isPlainText?chosen:null;
+  const fold=document.getElementById("uniViewFold"), focus=document.getElementById("uniViewFocus");
+  if(!fold)return;
+  fold.disabled=!selected||!selected.children.length;fold.textContent=selected?.collapsed?"Expand":"Collapse";
+  focus.disabled=!selected||selected.id===state.rootId||selected.id===state.focusId;
+  document.getElementById("uniViewBack").disabled=!state.focusId;
+  document.getElementById("uniViewOverview").disabled=!state.focusId;
+  document.getElementById("uniViewNotes").value=state.noteMode;
+  document.getElementById("uniViewLayout").value=state.layoutMode;
+  const path=[],seen=new Set();let n=state.nodes.get(state.focusId||state.rootId);
+  while(n&&!seen.has(n.id)){seen.add(n.id);path.unshift(stripFormattingTags(n.text));n=state.nodes.get(n.parentId);}
+  const status=document.getElementById("uniViewPath");status.textContent=(state.focusId?path.join(" › "):"Overview")+" · "+uniVisible().size+"/"+state.nodes.size;status.title=path.join(" › ");
+}
+function uniToggleFold(id){
+  const n=state.nodes.get(id);if(!n||!n.children.length)return;
+  if(state.inlineEditingId)closeInlineEditor(true);
+  saveToHistory();n.collapsed=!n.collapsed;setSelection([id],id);uniReflowIfActive();render();if(state.layoutMode!=="manual"){uniFit();autoSave();}
+}
+function uniFoldAll(collapse){
+  if(state.inlineEditingId)closeInlineEditor(true);saveToHistory();
+  const root=state.focusId||state.rootId;
+  for(const id of uniTreeIds(state.nodes,root,false)){const n=state.nodes.get(id);n.collapsed=collapse&&id!==root&&n.children.length>0;}
+  setSelection(root?[root]:[],root);uniReflowIfActive();render();uniFit();autoSave();
+}
+function uniFocus(id){
+  if(state.inlineEditingId)closeInlineEditor(true);
+  const target=state.nodes.get(id);if(!target||target.isSticker||target.isPlainText)return;
+  state.focusId=id===state.rootId?null:id;
+  if(target.collapsed){saveToHistory();target.collapsed=false;uniReflowIfActive();}
+  setSelection([id],id);render();uniFit();autoSave();
+}
+function uniSetCompact(compact){
+  const toolbar=document.getElementById("uniViewTools"),button=document.getElementById("uniViewCompact");
+  toolbar.dataset.compact=String(compact);
+  button.textContent=compact?"▦ Layout ⌃":"⌄";
+  button.setAttribute("aria-expanded",String(!compact));
+  button.setAttribute("aria-label",compact?"Развернуть панель навигации":"Свернуть панель навигации");
+  button.title=compact?"Развернуть панель":"Свернуть панель";
+}
+function uniBindTools(){
+  const el=id=>document.getElementById(id);
+  el("uniViewFold").onclick=()=>uniToggleFold(state.primarySelectedId);
+  el("uniViewCollapseAll").onclick=()=>uniFoldAll(true);
+  el("uniViewExpandAll").onclick=()=>uniFoldAll(false);
+  el("uniViewFocus").onclick=()=>uniFocus(state.primarySelectedId);
+  el("uniViewBack").onclick=()=>uniFocus(state.nodes.get(state.focusId)?.parentId||state.rootId);
+  el("uniViewOverview").onclick=()=>uniFocus(state.rootId);
+  el("uniViewFit").onclick=()=>{uniFit();autoSave();};
+  el("uniViewNotes").onchange=e=>{if(state.inlineEditingId)closeInlineEditor(true);saveToHistory();state.noteMode=uniValidNotes(e.target.value);uniReflowIfActive();render();uniFit();autoSave();};
+  el("uniViewLayout").onchange=e=>{if(state.inlineEditingId)closeInlineEditor(true);saveToHistory();state.layoutMode=uniValidLayout(e.target.value);uniReflowIfActive();render();uniFit();autoSave();};
+  el("uniViewArrange").onclick=()=>{if(state.inlineEditingId)closeInlineEditor(true);saveToHistory();if(state.layoutMode==="manual")state.layoutMode="tree";uniReflowIfActive();render();uniFit();autoSave();};
+  el("uniViewCompact").onclick=()=>uniSetCompact(el("uniViewTools").dataset.compact!=="true");
+  nodesLayer.addEventListener("click",e=>{const b=e.target.closest("[data-uni-fold]");if(b){e.stopPropagation();uniToggleFold(b.dataset.uniFold);}});
 }
 
 function applyInitialLayout() {
@@ -1732,7 +2039,7 @@ function buildFromStrict(parsed) {
   const tokenToNode = new Map();
   
   parsed.forEach((item) => {
-    if (item.kind === "note") return;
+    if (item.kind) return;
     if (item.token === "MAIN") {
       // Берём первый НЕ пустой цвет из userPalette, или стандартный
       const rootColor = userPalette.find(c => c !== null) || "#E8E8E8";
@@ -1769,8 +2076,10 @@ function buildFromStrict(parsed) {
   
   applyInitialLayout();
   placeImportedNotes(parsed, tokenToNode);
+  uniAfterImport(parsed, tokenToNode);
   centerOnRoot();
   setSelection([state.rootId], state.rootId);
+  if (state.layoutMode !== "manual") uniFit();
   render();
 }
 
@@ -1780,7 +2089,7 @@ function buildFromStrictWithLayout(parsed, layoutType = 'radial') {
   const tokenToNode = new Map();
   
   parsed.forEach((item) => {
-    if (item.kind === "note") return;
+    if (item.kind) return;
     if (item.token === "MAIN") {
       const rootColor = userPalette.find(c => c !== null) || "#E8E8E8";
       const rootId = createNode(item.text, null, 0, 0, rootColor, false, "ankara");
@@ -1818,9 +2127,11 @@ function buildFromStrictWithLayout(parsed, layoutType = 'radial') {
     applyInitialLayout();
   }
   placeImportedNotes(parsed, tokenToNode);
+  uniAfterImport(parsed, tokenToNode);
   
   centerOnRoot();
   setSelection([state.rootId], state.rootId);
+  if (state.layoutMode !== "manual") uniFit();
   render();
 }
 
@@ -1923,15 +2234,17 @@ function uniConnectionPath(x,y,X,Y,style) {
 }
 function renderLines() {
   const parts = [], style=uniLineSelect.value;
+  const visible = uniVisible();
   state.nodes.forEach(node => {
+    if (!visible.has(node.id)) return;
     if (node.isSticker && node.noteAnchorId) {
       const anchor = state.nodes.get(node.noteAnchorId);
-      if (anchor) parts.push('<path class="line" d="M ' + anchor.x + ' ' + anchor.y + ' L ' + node.x + ' ' + node.y + '" style="stroke:#888;stroke-dasharray:3 5;stroke-width:1.5;stroke-linecap:round" />');
+      if (anchor && visible.has(anchor.id)) parts.push('<path class="line" d="M ' + anchor.x + ' ' + anchor.y + ' L ' + node.x + ' ' + node.y + '" style="stroke:#888;stroke-dasharray:3 5;stroke-width:1.5;stroke-linecap:round" />');
       return;
     }
     if (node.isPlainText || !node.parentId) return;
     const parent=state.nodes.get(node.parentId);
-    if (!parent || parent.isPlainText) return;
+    if (!parent || parent.isPlainText || !visible.has(parent.id)) return;
     const d=uniConnectionPath(parent.x,parent.y,node.x,node.y,style);
     const dash=style==="original"?"4 4":style==="dotted"?"1 7":"none";
     parts.push(`<path class="line" d="${d}" style="stroke-dasharray:${dash};stroke-width:2;stroke-linecap:${style==="dotted"?"round":"butt"};stroke-linejoin:round" />`);
@@ -1943,7 +2256,11 @@ function renderLines() {
 
 function renderNodes() {
   const html = [];
+  const visible = uniVisible();
+  const noteCounts = new Map();
+  state.nodes.forEach(n => { if(n.isSticker && n.noteAnchorId) noteCounts.set(n.noteAnchorId,(noteCounts.get(n.noteAnchorId)||0)+1); });
   state.nodes.forEach(node => {
+    if (!visible.has(node.id)) return;
     const selectedClass = state.selectedIds.has(node.id) ? "selected" : "";
     const editingClass = state.inlineEditingId === node.id ? "editing" : "";
     const plainClass = node.isPlainText ? "plain-text" : "";
@@ -1993,6 +2310,8 @@ function renderNodes() {
       style="left:${node.x}px; top:${node.y}px; width:${node.width}px; height:${node.height}px; background:${bgColor};">
         ${editorHtml}
         ${handles}
+        ${!node.isSticker && node.children.length && state.inlineEditingId !== node.id ? '<button class="uni-branch-toggle" type="button" data-uni-fold="'+escapeHtml(String(node.id))+'" aria-expanded="'+(!node.collapsed)+'" aria-label="'+(node.collapsed?'Expand':'Collapse')+' branch">'+(node.collapsed?'+':'−')+node.children.length+'</button>' : ''}
+        ${noteCounts.has(node.id) ? '<span class="uni-note-count" title="Notes">'+noteCounts.get(node.id)+' ▤</span>' : ''}
       </div>`);
   });
   nodesLayer.innerHTML = html.join("");
@@ -2167,11 +2486,13 @@ function toggleSelection(id) {
 }
 
 function render() {
+  uniNormalizeSelection();
   renderNodes();
   renderLines();
   renderPalette();
   renderStickerColorPalette();
   renderSelectedMeta();
+  uniSyncTools();
   updateTransform();
   autoSave();
 }
@@ -2342,9 +2663,11 @@ function addChildToSelected() {
   }
   saveToHistory();
   const parent = state.nodes.get(state.primarySelectedId);
+  parent.collapsed = false;
   const newId = createNode(text, parent.id, parent.x + 150 + parent.children.length * 8, parent.y + (parent.children.length % 2 ? 92 : -92), userPalette[(parent.children.length + 2) % userPalette.length], false, parent.shape || "ankara");
   setSelection([newId], newId);
   newNodeText.value = "";
+  uniReflowIfActive();
   setStatus("Подэлемент добавлен.");
   render();
 }
@@ -2399,7 +2722,9 @@ function deleteSelectedNode() {
     if (node.isSticker && markedForDelete.has(node.noteAnchorId)) node.noteAnchorId = null;
   });
   markedForDelete.forEach(id => state.nodes.delete(id));
-  setSelection([state.rootId], state.rootId);
+  if (!state.nodes.has(state.focusId)) state.focusId = null;
+  uniReflowIfActive();
+  setSelection([state.focusId || state.rootId], state.focusId || state.rootId);
   setStatus("Элементы удалены.");
   render();
 }
@@ -2439,7 +2764,9 @@ function getSelectionFromWorldRect(startWorld, endWorld) {
   const minY = Math.min(startWorld.y, endWorld.y);
   const maxY = Math.max(startWorld.y, endWorld.y);
   const ids = [];
+  const visible = uniVisible();
   state.nodes.forEach(node => {
+    if (!visible.has(node.id)) return;
     const left = node.x - node.width / 2;
     const right = node.x + node.width / 2;
     const top = node.y - node.height / 2;
@@ -2476,7 +2803,7 @@ function setZoom(newScale, anchorClientX, anchorClientY) {
   const mouseY = anchorClientY - rect.top;
   const worldX = (mouseX - state.panX) / state.scale;
   const worldY = (mouseY - state.panY) / state.scale;
-  const scale = Math.min(3.2, Math.max(0.25, newScale));
+  const scale = Math.min(3.2, Math.max(0.03, newScale));
   state.scale = scale;
   state.panX = mouseX - worldX * scale;
   state.panY = mouseY - worldY * scale;
@@ -2491,6 +2818,7 @@ function zoomBy(factor, anchorX, anchorY) {
 }
 
 function onPointerDownMap(event) {
+  if (event.target.closest("[data-uni-fold]")) return;
   if (event.button === 2 && event.pointerType !== "touch") {
     state.isPanning = true;
     mapShell.classList.add("panning");
@@ -2565,7 +2893,7 @@ function onPointerDownMap(event) {
     return;
   }
   
-  if (event.pointerType === "touch" && !state.selectedIds.size) {
+  if (event.pointerType === "touch") {
     state.isPanning = true;
     mapShell.classList.add("panning");
     state.panStart = { clientX: event.clientX, clientY: event.clientY, panX: state.panX, panY: state.panY };
@@ -2598,7 +2926,8 @@ function onPointerMoveMap(event) {
     const primaryId = state.primarySelectedId;
     const primarySnapshot = primaryId ? state.dragSnapshot.get(primaryId) : null;
     const others = [];
-    state.nodes.forEach(node => { if (!state.dragSnapshot.has(node.id)) others.push(node); });
+    const visible = uniVisible();
+    state.nodes.forEach(node => { if (visible.has(node.id) && !state.dragSnapshot.has(node.id)) others.push(node); });
     
     const xSnap = primarySnapshot ? findAxisSnap(primarySnapshot.x + rawDx, primarySnapshot.width, others, "x") : null;
     const ySnap = primarySnapshot ? findAxisSnap(primarySnapshot.y + rawDy, primarySnapshot.height, others, "y") : null;
@@ -2719,14 +3048,30 @@ function onWheelMap(event) {
 }
 
 function openIntro() {
+  if (introModal.classList.contains("open")) return;
   introModal.classList.add("open");
+  introModal.setAttribute("aria-hidden","false");
+  document.body.classList.add("uni-intro-open");
+  document.getElementById("uniApp").inert=true;
+  document.getElementById("uniIntroX").focus({preventScroll:true});
 }
-
 function closeIntro() {
   introModal.classList.remove("open");
+  introModal.setAttribute("aria-hidden","true");
+  document.body.classList.remove("uni-intro-open");
+  document.getElementById("uniApp").inert=false;
+  try { localStorage.setItem("uni_intro_seen","1"); } catch(e) {}
+  const trigger=document.getElementById("openIntroBtn");
+  if(trigger && getComputedStyle(trigger).visibility!=="hidden") trigger.focus({preventScroll:true});
+}
+function maybeOpenIntro() {
+  let seen=false;
+  try {seen=localStorage.getItem("uni_intro_seen")==="1";} catch(e){}
+  if(!seen)openIntro();
 }
 
 function hideUIElements() {
+  document.body.classList.add("uni-exporting");
   const zoomControls = document.querySelector('.zoom-controls');
   const introBtn = document.getElementById('openIntroBtn');
   const resizeHandles = document.querySelectorAll('.resize-handle');
@@ -2736,6 +3081,7 @@ function hideUIElements() {
 }
 
 function showUIElements() {
+  document.body.classList.remove("uni-exporting");
   const zoomControls = document.querySelector('.zoom-controls');
   const introBtn = document.getElementById('openIntroBtn');
   const resizeHandles = document.querySelectorAll('.resize-handle');
@@ -3650,6 +3996,7 @@ dropdown.querySelector('[data-type="pdf"]').onclick = () => {
  
 // ========== ИНИЦИАЛИЗАЦИЯ ==========
 loadPalette();
+uniBindTools();
 
 // Добавляем кнопки сохранения/загрузки в интерфейс
 addSaveLoadButtons();
@@ -3751,6 +4098,9 @@ document.querySelectorAll('.shape-preview').forEach(btn => {
 zoomInBtn.addEventListener("click", () => zoomBy(1.16));
 zoomOutBtn.addEventListener("click", () => zoomBy(1 / 1.16));
 closeIntroBtn.addEventListener("click", closeIntro);
+document.getElementById("uniIntroX").addEventListener("click",closeIntro);
+introModal.addEventListener("click",e=>{if(e.target===introModal)closeIntro();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&introModal.classList.contains("open")){e.preventDefault();e.stopImmediatePropagation();closeIntro();}},true);
 openIntroBtn.addEventListener("click", openIntro);
 mapShell.addEventListener("pointerdown", onPointerDownMap);
 mapShell.addEventListener("pointermove", onPointerMoveMap);
@@ -3758,6 +4108,7 @@ mapShell.addEventListener("pointerup", endPointerInteraction);
 mapShell.addEventListener("wheel", onWheelMap, { passive: false });
 mapShell.addEventListener("contextmenu", e => e.preventDefault());
 nodesLayer.addEventListener("dblclick", e => {
+  if (e.target.closest("[data-uni-fold]")) return;
   const nodeEl = e.target.closest(".node");
   if (nodeEl) openInlineEditor(nodeEl.dataset.id);
 });
@@ -3839,10 +4190,10 @@ document.body.style.width = '100%';
 document.body.style.height = '100%';
 
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', () => { addExportButton(); openIntro(); });
+  document.addEventListener('DOMContentLoaded', () => { addExportButton(); maybeOpenIntro(); });
 } else {
   addExportButton();
-  openIntro();
+  maybeOpenIntro();
 }
 
 
@@ -3985,6 +4336,7 @@ function saveCurrentAsTemplate() {
       isPlainText: node.isPlainText,
         isSticker: !!node.isSticker,
         noteAnchorId: node.noteAnchorId || null,
+        collapsed: !!node.collapsed,
       fontSize: node.fontSize,
       shape: node.shape
     });
@@ -3996,6 +4348,8 @@ function saveCurrentAsTemplate() {
     createdAt: new Date().toISOString(),
     nodes: nodesData,
     rootId: state.rootId,
+    noteMode: state.noteMode,
+    layoutMode: state.layoutMode,
     idCounter: state.idCounter
   };
   
@@ -4039,6 +4393,8 @@ function loadTemplateFromData(templateData) {
   });
   
   state.rootId = templateData.rootId;
+  state.noteMode = uniValidNotes(templateData.noteMode);
+  state.layoutMode = uniValidLayout(templateData.layoutMode);
   state.idCounter = templateData.idCounter || state.idCounter;
   
   // Центрируем карту
@@ -4322,6 +4678,22 @@ addStickerButtonToUI();
 </script>
 <script>if ('serviceWorker' in navigator) window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(console.error));</script>
 <script>
-(()=>{const panel=document.getElementById('uniEditorPanel'),btn=document.getElementById('uniPanelToggle');function setHidden(hidden){panel.hidden=hidden;btn.setAttribute('aria-expanded',String(!hidden));const label=hidden?'Show panel':'Hide panel';btn.title=label;btn.setAttribute('aria-label',label);btn.querySelector('span').textContent=label;}btn.addEventListener('click',()=>setHidden(!panel.hidden));})();
+(()=>{
+  const panel=document.getElementById("uniEditorPanel"),btn=document.getElementById("uniPanelToggle"),app=document.getElementById("uniApp"),backdrop=document.getElementById("uniDrawerBackdrop"),mobile=matchMedia("(max-width:700px)");
+  function setHidden(hidden){
+    panel.hidden=hidden;
+    app.classList.toggle("uni-drawer-open",mobile.matches&&!hidden);
+    backdrop.hidden=!(mobile.matches&&!hidden);
+    btn.setAttribute("aria-expanded",String(!hidden));
+    const label=hidden?"Show panel":"Hide panel";
+    btn.title=label;btn.setAttribute("aria-label",label);btn.querySelector("span").textContent=label;
+  }
+  btn.addEventListener("click",()=>setHidden(!panel.hidden));
+  backdrop.addEventListener("click",()=>setHidden(true));
+  document.getElementById("buildStructured").addEventListener("click",()=>{if(mobile.matches){try{parseStrictSyntax(sourceInput.value);setHidden(true);requestAnimationFrame(()=>{uniFit();autoSave();});}catch(e){}}});
+  function adapt(){setHidden(mobile.matches);uniSetCompact(mobile.matches);}
+  if(mobile.addEventListener)mobile.addEventListener("change",adapt);else mobile.addListener(adapt);
+  adapt();
+})();
 </script></body>
 </html>
