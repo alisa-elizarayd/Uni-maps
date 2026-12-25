@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Уни-карты</title>
   <link rel="manifest" href="./manifest.webmanifest?v=3">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/uni-icon-180-v3.png">
@@ -734,6 +734,43 @@ body.uni-exporting #uniPanelToggle{visibility:hidden!important}
 #uniViewTools[data-compact="true"] .uni-options{display:none}
 #uniViewTools[data-compact="true"] #uniViewCompact{min-width:44px;min-height:44px;padding:8px 14px;border:1px solid #d4d4d4;border-radius:999px;background:#fafafaed;box-shadow:0 2px 8px #0001;font:600 12px system-ui;white-space:nowrap}
 #uniViewCompact{margin-left:auto}
+
+/* Camera controls are viewport chrome, never part of the transformed map. */
+html,body{overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+#uniApp,#uniWorkspace{min-height:0;box-sizing:border-box}
+#uniWorkspace{overflow:hidden}
+#mapShell{position:absolute;inset:0;width:100%;height:100%;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#mapStage,#nodesLayer,#edges{position:absolute;inset:0}
+#mapStage,#nodesLayer,#edges,.node,.resize-handle,.uni-branch-toggle{touch-action:none}
+#mapShell .inline-node-editor{user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
+#uniWorkspace .zoom-controls{right:14px;bottom:14px;z-index:48;gap:4px;padding:4px;border:1px solid #d4d4d4;border-radius:16px;background:#fafafaed;box-shadow:0 2px 8px #0001;touch-action:manipulation}
+.zoom-btn{display:grid;place-items:center;box-sizing:border-box;width:44px;height:44px;min-width:44px;min-height:44px;border:0;border-radius:11px;background:transparent;line-height:1;touch-action:manipulation}
+.zoom-btn:hover{background:#e8e8e8}
+.zoom-btn:focus-visible{outline:2px solid #737373;outline-offset:-2px}
+.zoom-btn:disabled{opacity:.35;cursor:default}
+#zoomFit{border-top:1px solid #e5e5e5;border-radius:0 0 11px 11px;font:600 12px system-ui}
+#uniZoomLevel{font:600 10px system-ui;text-align:center;color:#525252;font-variant-numeric:tabular-nums;line-height:16px}
+body.uni-exporting .zoom-controls,body.uni-intro-open .zoom-controls{visibility:hidden!important}
+#uniApp.uni-drawer-open #uniWorkspace .zoom-controls{visibility:hidden!important}
+@media (pointer:coarse),(max-width:700px){
+  /* iOS otherwise magnifies the whole page when a small input gets focus. */
+  #uniEditorPanel input:not([type=color]),#uniEditorPanel textarea,#uniEditorPanel select,#uniViewTools select{font-size:16px!important}
+  #mapShell .inline-node-editor{font-size:max(16px,var(--uni-editor-font,16px))!important}
+  #uniWorkspace .zoom-controls{
+    right:calc(max(8px,env(safe-area-inset-right)) + var(--uni-vv-right,0px));
+    bottom:calc(max(8px,env(safe-area-inset-bottom)) + var(--uni-vv-bottom,0px));
+    transform:scale(var(--uni-vv-inverse-scale,1));transform-origin:bottom right;
+  }
+  #uniViewTools{
+    left:calc(max(6px,env(safe-area-inset-left)) + var(--uni-vv-left,0px));
+    right:calc(max(70px,env(safe-area-inset-right) + 60px) + var(--uni-vv-right,0px));
+    bottom:calc(max(8px,env(safe-area-inset-bottom)) + var(--uni-vv-bottom,0px));
+    max-height:34dvh;
+  }
+  #uniViewTools[data-compact="true"]{right:auto;max-width:calc(100% - 88px - var(--uni-vv-left,0px) - var(--uni-vv-right,0px));transform:scale(var(--uni-vv-inverse-scale,1));transform-origin:bottom left}
+  #uniPanelToggle{touch-action:manipulation}
+}
+
 </style></head>
 <body>
 <div id="uniApp" class="h-full w-full flex">
@@ -970,9 +1007,11 @@ body.uni-exporting #uniPanelToggle{visibility:hidden!important}
         <button id="uniViewArrange" type="button">Reflow</button>
       </div>
     </section>
-    <div class="zoom-controls">
-      <button id="zoomIn" class="zoom-btn">+</button>
-      <button id="zoomOut" class="zoom-btn">-</button>
+    <div class="zoom-controls" role="group" aria-label="Масштаб карты">
+      <button id="zoomIn" type="button" class="zoom-btn" aria-label="Приблизить карту" title="Zoom in">+</button>
+      <output id="uniZoomLevel" aria-label="Текущий масштаб">100%</output>
+      <button id="zoomOut" type="button" class="zoom-btn" aria-label="Отдалить карту" title="Zoom out">−</button>
+      <button id="zoomFit" type="button" class="zoom-btn" aria-label="Уместить видимую карту" title="Fit map">Fit</button>
     </div>
   </main>
 </div>
@@ -982,6 +1021,7 @@ body.uni-exporting #uniPanelToggle{visibility:hidden!important}
     <header class="uni-intro-head"><h2 id="uniIntroTitle" class="font-semibold text-[#404040]">🦅 Добро пожаловать в Уни-карты</h2><button id="uniIntroX" type="button" aria-label="Закрыть инструкцию">×</button></header>
     <div class="uni-intro-body"><ul class="mt-3 list-disc pl-5 text-[#525252] space-y-2">
       <li>Вставьте конспект → «Собрать карту»</li>
+      <li>На телефоне: ведите пальцем для перемещения карты, двумя пальцами меняйте масштаб. Тап — выбор узла, повторный тап — редактирование; тяните выбранный узел для перемещения.</li>
       <li>Перетаскивайте узлы, меняйте размер (8 хендлов по краям и углам)</li>
       <li>Двойной клик по узлу — редактирование текста с форматированием B/I/U</li>
       <li>Панель навигации: Collapse / Expand — свернуть ветвь; Focus — изучить только выбранную ветвь; Overview — вернуться к карте.</li>
@@ -1566,6 +1606,8 @@ const shapeSelectorBlock = document.getElementById("shapeSelectorBlock");
 
 
 const SNAP_DISTANCE = 10;
+const MIN_MAP_ZOOM = 0.005, MAX_MAP_ZOOM = 3.2;
+const TOUCH_SLOP = 8;
 
 // ========== ПЕРЕМЕННЫЕ ДЛЯ UNDO/REDO ==========
 let undoStack = [];           // Стек отмены
@@ -1630,8 +1672,18 @@ function setStatus(message, isError = false) {
   statusEl.style.color = isError ? "#A3A3A3" : "#737373";
 }
 
+function clampMapZoom(value) {
+  return Math.min(MAX_MAP_ZOOM, Math.max(MIN_MAP_ZOOM, Number.isFinite(value) ? value : 1));
+}
 function updateTransform() {
+  state.scale = clampMapZoom(state.scale);
+  if (!Number.isFinite(state.panX)) state.panX = 0;
+  if (!Number.isFinite(state.panY)) state.panY = 0;
   mapStage.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.scale})`;
+  const pct = state.scale * 100;
+  document.getElementById("uniZoomLevel").textContent = (pct < 1 ? pct.toFixed(1) : Math.round(pct)) + "%";
+  zoomInBtn.disabled = state.scale >= MAX_MAP_ZOOM;
+  zoomOutBtn.disabled = state.scale <= MIN_MAP_ZOOM;
 }
 
 function worldFromClient(clientX, clientY) {
@@ -1926,16 +1978,39 @@ function uniAfterImport(parsed,tokens){
   if(fold.length&&state.layoutMode==="manual")state.layoutMode="tree";
   uniReflowIfActive();
 }
+// Coordinates in the visible viewport, including Safari keyboard/browser-zoom offsets.
+function uniVisibleViewport(){
+  const box=mapShell.getBoundingClientRect(), vv=window.visualViewport;
+  const x=vv?vv.offsetLeft:0,y=vv?vv.offsetTop:0;
+  const width=vv?vv.width:window.innerWidth,height=vv?vv.height:window.innerHeight;
+  const left=Math.max(0,x-box.left),top=Math.max(0,y-box.top);
+  const right=Math.max(left,Math.min(box.width,x+width-box.left));
+  const bottom=Math.max(top,Math.min(box.height,y+height-box.top));
+  return {left,top,right,bottom,box};
+}
+function uniPositionChrome(){
+  const {left,top,right,bottom,box}=uniVisibleViewport();
+  const chrome=document.getElementById("uniWorkspace");
+  chrome.style.setProperty("--uni-vv-left",left+"px");
+  chrome.style.setProperty("--uni-vv-right",Math.max(0,box.width-right)+"px");
+  chrome.style.setProperty("--uni-vv-bottom",Math.max(0,box.height-bottom)+"px");
+  chrome.style.setProperty("--uni-vv-inverse-scale",String(1/Math.max(1,window.visualViewport?.scale||1)));
+}
 function uniFit(){
   const nodes=[...uniVisible()].map(id=>state.nodes.get(id)).filter(Boolean);
-  if(!nodes.length)return;
+  const {left,top,right,bottom}=uniVisibleViewport(), toolbar=document.getElementById("uniViewTools");
+  const zoom=document.querySelector(".zoom-controls"), uiScale=1/Math.max(1,window.visualViewport?.scale||1);
+  const x=left+22*uiScale, y=top+64*uiScale;
+  const usableW=Math.max(20,right-x-22*uiScale-(zoom?.offsetWidth||0)*uiScale);
+  const usableH=Math.max(20,bottom-y-18*uiScale-(toolbar?.offsetHeight||44)*(toolbar?.dataset?.compact==="true"?uiScale:1));
+  if(!nodes.length){
+    state.scale=1;state.panX=x+usableW/2;state.panY=y+usableH/2;updateTransform();return;
+  }
   const minX=Math.min(...nodes.map(n=>n.x-n.width/2)),maxX=Math.max(...nodes.map(n=>n.x+n.width/2));
   const minY=Math.min(...nodes.map(n=>n.y-n.height/2)),maxY=Math.max(...nodes.map(n=>n.y+n.height/2));
-  const box=mapShell.getBoundingClientRect(), toolbar=document.getElementById("uniViewTools");
-  const usableH=Math.max(100,box.height-(toolbar?.offsetHeight||100)-80),usableW=Math.max(100,box.width-70);
-  state.scale=Math.max(.03,Math.min(1.25,usableW/Math.max(1,maxX-minX+60),usableH/Math.max(1,maxY-minY+60)));
-  state.panX=box.width/2-(minX+maxX)/2*state.scale;
-  state.panY=50+usableH/2-(minY+maxY)/2*state.scale;
+  state.scale=clampMapZoom(Math.min(1.25,usableW/Math.max(1,maxX-minX+40),usableH/Math.max(1,maxY-minY+40)));
+  state.panX=x+usableW/2-(minX+maxX)/2*state.scale;
+  state.panY=y+usableH/2-(minY+maxY)/2*state.scale;
   updateTransform();
 }
 function uniSyncTools(){
@@ -1955,7 +2030,15 @@ function uniSyncTools(){
 function uniToggleFold(id){
   const n=state.nodes.get(id);if(!n||!n.children.length)return;
   if(state.inlineEditingId)closeInlineEditor(true);
-  saveToHistory();n.collapsed=!n.collapsed;setSelection([id],id);uniReflowIfActive();render();if(state.layoutMode!=="manual"){uniFit();autoSave();}
+  const previous={x:n.x,y:n.y};
+  saveToHistory();n.collapsed=!n.collapsed;setSelection([id],id);uniReflowIfActive();
+  // On touchscreens expanding a branch must not yank the camera or change zoom.
+  if(state.layoutMode!=="manual"&&matchMedia("(pointer:coarse), (max-width:700px)").matches){
+    state.panX+=(previous.x-n.x)*state.scale;state.panY+=(previous.y-n.y)*state.scale;
+    render();
+  }else{
+    render();if(state.layoutMode!=="manual"){uniFit();autoSave();}
+  }
 }
 function uniFoldAll(collapse){
   if(state.inlineEditingId)closeInlineEditor(true);saveToHistory();
@@ -2288,7 +2371,7 @@ function renderNodes() {
     
     const labelHtml = sanitizeNodeHtml(node.text);
     const editorHtml = state.inlineEditingId === node.id
-      ? `<textarea class="inline-node-editor" data-node-editor="${node.id}" style="font-size:${node.fontSize || 14}px;">${escapeHtml(node.text)}</textarea>`
+      ? `<textarea class="inline-node-editor" data-node-editor="${node.id}" style="--uni-editor-font:${node.fontSize || 14}px;font-size:${node.fontSize || 14}px;">${escapeHtml(node.text)}</textarea>`
       : `<span class="node-label" style="color: ${textColor}; font-size:${node.fontSize || 14}px;">${labelHtml}</span>`;
     
     const handles = node.isPlainText ? `
@@ -2803,7 +2886,7 @@ function setZoom(newScale, anchorClientX, anchorClientY) {
   const mouseY = anchorClientY - rect.top;
   const worldX = (mouseX - state.panX) / state.scale;
   const worldY = (mouseY - state.panY) / state.scale;
-  const scale = Math.min(3.2, Math.max(0.03, newScale));
+  const scale = clampMapZoom(newScale);
   state.scale = scale;
   state.panX = mouseX - worldX * scale;
   state.panY = mouseY - worldY * scale;
@@ -2811,10 +2894,26 @@ function setZoom(newScale, anchorClientX, anchorClientY) {
 }
 
 function zoomBy(factor, anchorX, anchorY) {
-  const rect = mapShell.getBoundingClientRect();
-  const x = anchorX ?? (rect.left + rect.width / 2);
-  const y = anchorY ?? (rect.top + rect.height / 2);
+  const {left,top,right,bottom,box}=uniVisibleViewport();
+  const x = anchorX ?? (box.left + (left+right)/2);
+  const y = anchorY ?? (box.top + (top+bottom)/2);
   setZoom(state.scale * factor, x, y);
+}
+
+function beginNodeDrag(id, handle, clientX, clientY) {
+  const world = worldFromClient(clientX, clientY);
+  state.dragStart = { worldX: world.x, worldY: world.y };
+  state.dragSnapshot = new Map([...state.selectedIds].filter(nodeId=>state.nodes.has(nodeId)).map(nodeId => {
+    const node=state.nodes.get(nodeId);
+    return [nodeId,{x:node.x,y:node.y,width:node.width,height:node.height,fontSize:node.fontSize}];
+  }));
+  state.dragMode=handle?"resize":"move";
+  state.dragHandle=handle||null;
+  if (!handle) state.nodes.forEach(node=>{
+    if(node.isSticker&&state.selectedIds.has(node.noteAnchorId)&&!state.dragSnapshot.has(node.id)){
+      state.dragSnapshot.set(node.id,{x:node.x,y:node.y,width:node.width,height:node.height,fontSize:node.fontSize});
+    }
+  });
 }
 
 function onPointerDownMap(event) {
@@ -2866,38 +2965,9 @@ function onPointerDownMap(event) {
       state.primarySelectedId = id;
     }
     
-    const world = worldFromClient(event.clientX, event.clientY);
-    state.dragStart = { worldX: world.x, worldY: world.y };
-    state.dragSnapshot = new Map([...state.selectedIds].map(nodeId => {
-      const node = state.nodes.get(nodeId);
-      return [nodeId, { x: node.x, y: node.y, width: node.width, height: node.height, fontSize: node.fontSize }];
-    }));
-    
-    if (handleEl) {
-      state.dragMode = "resize";
-      state.dragHandle = handleEl.dataset.handle || "bottom-right";
-      event.preventDefault();
-      render();
-      return;
-    }
-    
-    // Move linked stickers with their anchor; selecting both must not move twice.
-    state.nodes.forEach(node => {
-      if (node.isSticker && state.selectedIds.has(node.noteAnchorId) && !state.dragSnapshot.has(node.id)) {
-        state.dragSnapshot.set(node.id, { x: node.x, y: node.y, width: node.width, height: node.height, fontSize: node.fontSize });
-      }
-    });
-    state.dragMode = "move";
+    beginNodeDrag(id, handleEl?.dataset.handle, event.clientX, event.clientY);
     event.preventDefault();
     render();
-    return;
-  }
-  
-  if (event.pointerType === "touch") {
-    state.isPanning = true;
-    mapShell.classList.add("panning");
-    state.panStart = { clientX: event.clientX, clientY: event.clientY, panX: state.panX, panY: state.panY };
-    event.preventDefault();
     return;
   }
   
@@ -2941,7 +3011,8 @@ function onPointerMoveMap(event) {
     });
     
     showGuides(xSnap ? xSnap.coordinate : null, ySnap ? ySnap.coordinate : null, event.shiftKey);
-    render();
+    renderNodes();
+    renderLines();
     return;
   }
   
@@ -2995,7 +3066,8 @@ function onPointerMoveMap(event) {
       node.x = nextX;
       node.y = nextY;
     });
-    render();
+    renderNodes();
+    renderLines();
     return;
   }
   
@@ -3012,18 +3084,32 @@ function onPointerMoveMap(event) {
   updateTransform();
 }
 
-function endPointerInteraction(event) {
-  // Сохраняем в историю, если было перемещение или изменение размера
-  if (state.dragMode === "move" || state.dragMode === "resize") {
-    saveToHistory();
+function finishNodeDrag(commit) {
+  if (!state.dragSnapshot) return;
+  const changes = [];
+  for (const [id,initial] of state.dragSnapshot) {
+    const node=state.nodes.get(id);
+    if (!node) continue;
+    const final=Object.fromEntries(Object.keys(initial).map(k=>[k,node[k]]));
+    if(Object.keys(initial).some(k=>initial[k]!==final[k]))changes.push({node,initial,final});
   }
-  
-  if (state.dragMode === "select") {
+  // Store the pre-drag state once, or roll back if a second finger/cancel interrupted editing.
+  if(changes.length){
+    changes.forEach(({node,initial})=>Object.assign(node,initial));
+    if(commit){saveToHistory();changes.forEach(({node,final})=>Object.assign(node,final));}
+    render();
+  }
+}
+
+function endPointerInteraction(event, commit = true) {
+  if (state.dragMode === "move" || state.dragMode === "resize") finishNodeDrag(commit);
+  if (commit && state.dragMode === "select") {
     finalizeDragSelection(event?.clientX ?? state.selectStartClient?.x ?? 0, event?.clientY ?? state.selectStartClient?.y ?? 0);
   }
   
   clearGuides();
   state.isPanning = false;
+  state.panStart = null;
   state.dragMode = null;
   state.dragSnapshot = null;
   state.dragHandle = null;
@@ -3033,6 +3119,151 @@ function endPointerInteraction(event) {
   state.selectAdditive = false;
   hideSelectionRect();
   mapShell.classList.remove("panning");
+}
+
+// Touch camera state machine: tap is selection; drag is pan unless a selected
+// node/resize handle is deliberately dragged. Any two fingers control only camera.
+const uniTouchPointers=new Map();
+let uniTouchSession=null;
+let uniPinch=null;
+let uniLastTouchFold=null;
+function uniCapturePointer(id){try{mapShell.setPointerCapture(id);}catch(e){}}
+function uniTouchPoint(event){return {x:event.clientX,y:event.clientY};}
+function uniPinchGeometry(){
+  const [a,b]=uniTouchPointers.values();
+  return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,distance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};
+}
+function uniStartPinch(){
+  if(state.dragMode||state.isPanning)endPointerInteraction(null,false);
+  state.lastNodeClick=null;
+  uniTouchSession={mode:"pinch"};
+  uniPinch=uniPinchGeometry();
+  mapShell.classList.add("panning");
+}
+function uniTouchDown(event){
+  const editor=event.target.closest(".inline-node-editor");
+  if(editor&&!uniTouchPointers.size){
+    state.activeTextField=editor;
+    return; // Normal caret/text selection, no map gesture.
+  }
+  if(!uniTouchPointers.size&&state.activePointerId!==null)return;
+  event.preventDefault();
+  uniTouchPointers.set(event.pointerId,uniTouchPoint(event));
+  uniCapturePointer(event.pointerId);
+  if(uniTouchPointers.size>=2){
+    if(uniTouchPointers.size===2)uniStartPinch();
+    return;
+  }
+  const node=event.target.closest(".node"), fold=event.target.closest("[data-uni-fold]");
+  const id=node?.dataset.id||null, handle=event.target.closest(".resize-handle")?.dataset.handle||null;
+  if(state.inlineEditingId)closeInlineEditor(true);
+  uniTouchSession={mode:"pending",pointerId:event.pointerId,start:uniTouchPoint(event),
+    id,foldId:fold?.dataset.uniFold||null,handle,
+    canDrag:!!id&&!fold&&state.selectedIds.has(id),panX:state.panX,panY:state.panY};
+}
+function uniTouchMove(event){
+  if(!uniTouchPointers.has(event.pointerId))return;
+  event.preventDefault();
+  const point=uniTouchPoint(event);
+  uniTouchPointers.set(event.pointerId,point);
+  if(uniTouchPointers.size>=2){
+    const next=uniPinchGeometry();
+    if(!uniPinch){uniStartPinch();return;}
+    const rect=mapShell.getBoundingClientRect();
+    const worldX=(uniPinch.x-rect.left-state.panX)/state.scale;
+    const worldY=(uniPinch.y-rect.top-state.panY)/state.scale;
+    state.scale=clampMapZoom(state.scale*next.distance/uniPinch.distance);
+    state.panX=next.x-rect.left-worldX*state.scale;
+    state.panY=next.y-rect.top-worldY*state.scale;
+    uniPinch=next;
+    updateTransform();
+    return;
+  }
+  const session=uniTouchSession;
+  if(!session||session.pointerId!==event.pointerId)return;
+  const dx=point.x-session.start.x,dy=point.y-session.start.y;
+  if(session.mode==="pending"){
+    if(Math.hypot(dx,dy)<TOUCH_SLOP)return;
+    state.lastNodeClick=null;
+    if(session.canDrag&&state.nodes.has(session.id)){
+      state.primarySelectedId=session.id;
+      beginNodeDrag(session.id,session.handle,session.start.x,session.start.y);
+      session.mode="node";
+    }else{
+      session.mode="pan";
+      mapShell.classList.add("panning");
+    }
+  }
+  if(session.mode==="node")onPointerMoveMap(event);
+  if(session.mode==="pan"){
+    state.panX=session.panX+dx;state.panY=session.panY+dy;updateTransform();
+  }
+}
+function uniTouchTap(session,event){
+  if(session.foldId&&state.nodes.has(session.foldId)){
+    uniLastTouchFold={id:session.foldId,time:performance.now()};
+    state.lastNodeClick=null;uniToggleFold(session.foldId);return;
+  }
+  if(!session.id||!state.nodes.has(session.id)){
+    state.lastNodeClick=null;
+    if(state.selectedIds.size){setSelection([],null);render();}
+    return;
+  }
+  const now=performance.now(), prev=state.lastNodeClick;
+  if(prev&&prev.id===session.id&&now-prev.time<=340&&
+    Math.hypot(event.clientX-prev.x,event.clientY-prev.y)<24){
+    state.lastNodeClick=null;openInlineEditor(session.id);return;
+  }
+  state.lastNodeClick={id:session.id,time:now,x:event.clientX,y:event.clientY};
+  setSelection([session.id],session.id);render();
+}
+function uniTouchEnd(event,commit){
+  if(!uniTouchPointers.has(event.pointerId))return;
+  const session=uniTouchSession;
+  uniTouchPointers.delete(event.pointerId);
+  if(uniTouchPointers.size>=2){uniStartPinch();return;}
+  if(uniTouchPointers.size===1){
+    const [pointerId,point]=uniTouchPointers.entries().next().value;
+    // Seamlessly continue panning after lifting one finger; never select a node.
+    uniPinch=null;
+    uniTouchSession={mode:"pan",pointerId,start:point,panX:state.panX,panY:state.panY};
+    return;
+  }
+  uniTouchSession=null;uniPinch=null;
+  if(session?.mode==="node")endPointerInteraction(event,commit);
+  if(commit&&session?.mode==="pending"&&Math.hypot(event.clientX-session.start.x,event.clientY-session.start.y)<TOUCH_SLOP)uniTouchTap(session,event);
+  if(!commit)state.lastNodeClick=null;
+  mapShell.classList.remove("panning");
+  if(session?.mode!=="pending")autoSave();
+}
+function uniPointerDown(event){
+  if(event.pointerType==="touch"){uniTouchDown(event);return;}
+  if(uniTouchPointers.size||state.activePointerId!==null)return;
+  if(event.target.closest("[data-uni-fold],.inline-node-editor")){
+    onPointerDownMap(event);return;
+  }
+  if(event.button!==0&&event.button!==2)return;
+  state.activePointerId=event.pointerId;
+  uniCapturePointer(event.pointerId);
+  onPointerDownMap(event);
+}
+function uniPointerMove(event){
+  if(event.pointerType==="touch"){uniTouchMove(event);return;}
+  if(state.activePointerId===event.pointerId)onPointerMoveMap(event);
+}
+function uniPointerEnd(event,commit=true){
+  if(event.pointerType==="touch"){uniTouchEnd(event,commit);return;}
+  if(state.activePointerId!==event.pointerId)return;
+  state.activePointerId=null;endPointerInteraction(event,commit);autoSave();
+}
+function uniCancelPointers(){
+  const hadInteraction=uniTouchPointers.size||state.activePointerId!==null;
+  if(!hadInteraction)return;
+  const ids=[...uniTouchPointers.keys(),state.activePointerId].filter(id=>id!==null);
+  uniTouchPointers.clear();uniTouchSession=null;uniPinch=null;state.activePointerId=null;state.lastNodeClick=null;
+  endPointerInteraction(null,false);
+  for(const id of ids){try{if(mapShell.hasPointerCapture(id))mapShell.releasePointerCapture(id);}catch(e){}}
+  autoSave();
 }
 
 function onWheelMap(event) {
@@ -4095,20 +4326,43 @@ document.querySelectorAll('.shape-preview').forEach(btn => {
   });
 });
 
-zoomInBtn.addEventListener("click", () => zoomBy(1.16));
-zoomOutBtn.addEventListener("click", () => zoomBy(1 / 1.16));
+zoomInBtn.addEventListener("click", () => {zoomBy(1.16);autoSave();});
+zoomOutBtn.addEventListener("click", () => {zoomBy(1 / 1.16);autoSave();});
+document.getElementById("zoomFit").addEventListener("click",()=>{uniFit();autoSave();});
 closeIntroBtn.addEventListener("click", closeIntro);
 document.getElementById("uniIntroX").addEventListener("click",closeIntro);
 introModal.addEventListener("click",e=>{if(e.target===introModal)closeIntro();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&introModal.classList.contains("open")){e.preventDefault();e.stopImmediatePropagation();closeIntro();}},true);
 openIntroBtn.addEventListener("click", openIntro);
-mapShell.addEventListener("pointerdown", onPointerDownMap);
-mapShell.addEventListener("pointermove", onPointerMoveMap);
-mapShell.addEventListener("pointerup", endPointerInteraction);
+mapShell.addEventListener("pointerdown", uniPointerDown);
+mapShell.addEventListener("pointermove", uniPointerMove);
+mapShell.addEventListener("pointerup",e=>uniPointerEnd(e));
+mapShell.addEventListener("pointercancel",e=>uniPointerEnd(e,false));
+mapShell.addEventListener("lostpointercapture",e=>{if(e.target===mapShell)uniPointerEnd(e,false);});
+window.addEventListener("blur",uniCancelPointers);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)uniCancelPointers();});
+// Safari's legacy gesture events can still trigger page zoom on some builds.
+for(const type of ["gesturestart","gesturechange","gestureend"]){
+  mapShell.addEventListener(type,e=>e.preventDefault(),{passive:false});
+}
+mapShell.addEventListener("touchmove",e=>{
+  if(uniTouchPointers.size)e.preventDefault();
+},{passive:false});
+// We handle fold taps ourselves after capture; ignore any duplicate synthetic click.
+mapShell.addEventListener("click",e=>{
+  const fold=e.target.closest("[data-uni-fold]");
+  if(fold&&uniLastTouchFold?.id===fold.dataset.uniFold&&performance.now()-uniLastTouchFold.time<500&&e.detail!==0){
+    e.preventDefault();e.stopImmediatePropagation();
+  }
+},true);
+window.addEventListener("resize",uniPositionChrome);
+window.visualViewport?.addEventListener("resize",uniPositionChrome);
+window.visualViewport?.addEventListener("scroll",uniPositionChrome);
+uniPositionChrome();
 mapShell.addEventListener("wheel", onWheelMap, { passive: false });
 mapShell.addEventListener("contextmenu", e => e.preventDefault());
 nodesLayer.addEventListener("dblclick", e => {
-  if (e.target.closest("[data-uni-fold]")) return;
+  if (e.sourceCapabilities?.firesTouchEvents || e.target.closest("[data-uni-fold]")) return;
   const nodeEl = e.target.closest(".node");
   if (nodeEl) openInlineEditor(nodeEl.dataset.id);
 });
@@ -4688,12 +4942,13 @@ addStickerButtonToUI();
     const label=hidden?"Show panel":"Hide panel";
     btn.title=label;btn.setAttribute("aria-label",label);btn.querySelector("span").textContent=label;
   }
-  btn.addEventListener("click",()=>setHidden(!panel.hidden));
+  btn.addEventListener("click",()=>{setHidden(!panel.hidden);requestAnimationFrame(uniPositionChrome);});
   backdrop.addEventListener("click",()=>setHidden(true));
   document.getElementById("buildStructured").addEventListener("click",()=>{if(mobile.matches){try{parseStrictSyntax(sourceInput.value);setHidden(true);requestAnimationFrame(()=>{uniFit();autoSave();});}catch(e){}}});
   function adapt(){setHidden(mobile.matches);uniSetCompact(mobile.matches);}
   if(mobile.addEventListener)mobile.addEventListener("change",adapt);else mobile.addListener(adapt);
   adapt();
+  requestAnimationFrame(uniPositionChrome);
 })();
 </script></body>
 </html>
