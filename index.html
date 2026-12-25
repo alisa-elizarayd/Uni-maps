@@ -726,6 +726,14 @@ body.uni-exporting #uniPanelToggle{visibility:hidden!important}
   #uniApp.uni-drawer-open #uniDrawerBackdrop:not([hidden]){display:block}
 }
 @media(min-width:701px){#uniDrawerBackdrop{display:none!important}}
+
+/* Compact navigation is a single touch-sized pill, not a full-width strip. */
+#uniViewTools[data-compact="true"]{right:auto;width:max-content;max-width:calc(100% - 88px);padding:0;border:0;border-radius:999px;gap:0;overflow:visible;background:transparent;box-shadow:none}
+#uniViewTools[data-compact="true"] .uni-row{flex-wrap:nowrap;gap:0}
+#uniViewTools[data-compact="true"] .uni-row:first-child>:not(#uniViewCompact){display:none}
+#uniViewTools[data-compact="true"] .uni-options{display:none}
+#uniViewTools[data-compact="true"] #uniViewCompact{min-width:44px;min-height:44px;padding:8px 14px;border:1px solid #d4d4d4;border-radius:999px;background:#fafafaed;box-shadow:0 2px 8px #0001;font:600 12px system-ui;white-space:nowrap}
+#uniViewCompact{margin-left:auto}
 </style></head>
 <body>
 <div id="uniApp" class="h-full w-full flex">
@@ -950,9 +958,9 @@ body.uni-exporting #uniPanelToggle{visibility:hidden!important}
         <button id="uniViewOverview" type="button" title="Вернуться ко всей карте">Overview</button>
         <span id="uniViewPath" class="uni-path" aria-live="polite">Overview</span>
         <button id="uniViewFit" type="button" title="Уместить видимую карту">Fit</button>
-        <button id="uniViewCompact" type="button" aria-expanded="true" title="Свернуть панель">⌄</button>
+        <button id="uniViewCompact" type="button" aria-expanded="true" aria-controls="uniViewOptions" aria-label="Свернуть панель навигации" title="Свернуть панель">⌄</button>
       </div>
-      <div class="uni-row uni-options">
+      <div id="uniViewOptions" class="uni-row uni-options">
         <button id="uniViewFold" type="button">Collapse</button>
         <button id="uniViewCollapseAll" type="button">Collapse all</button>
         <button id="uniViewExpandAll" type="button">Expand all</button>
@@ -1962,6 +1970,14 @@ function uniFocus(id){
   if(target.collapsed){saveToHistory();target.collapsed=false;uniReflowIfActive();}
   setSelection([id],id);render();uniFit();autoSave();
 }
+function uniSetCompact(compact){
+  const toolbar=document.getElementById("uniViewTools"),button=document.getElementById("uniViewCompact");
+  toolbar.dataset.compact=String(compact);
+  button.textContent=compact?"▦ Layout ⌃":"⌄";
+  button.setAttribute("aria-expanded",String(!compact));
+  button.setAttribute("aria-label",compact?"Развернуть панель навигации":"Свернуть панель навигации");
+  button.title=compact?"Развернуть панель":"Свернуть панель";
+}
 function uniBindTools(){
   const el=id=>document.getElementById(id);
   el("uniViewFold").onclick=()=>uniToggleFold(state.primarySelectedId);
@@ -1974,7 +1990,7 @@ function uniBindTools(){
   el("uniViewNotes").onchange=e=>{if(state.inlineEditingId)closeInlineEditor(true);saveToHistory();state.noteMode=uniValidNotes(e.target.value);uniReflowIfActive();render();uniFit();autoSave();};
   el("uniViewLayout").onchange=e=>{if(state.inlineEditingId)closeInlineEditor(true);saveToHistory();state.layoutMode=uniValidLayout(e.target.value);uniReflowIfActive();render();uniFit();autoSave();};
   el("uniViewArrange").onclick=()=>{if(state.inlineEditingId)closeInlineEditor(true);saveToHistory();if(state.layoutMode==="manual")state.layoutMode="tree";uniReflowIfActive();render();uniFit();autoSave();};
-  el("uniViewCompact").onclick=()=>{const t=el("uniViewTools"), compact=t.dataset.compact!=="true";t.dataset.compact=String(compact);el("uniViewCompact").textContent=compact?"⌃":"⌄";el("uniViewCompact").setAttribute("aria-expanded",String(!compact));};
+  el("uniViewCompact").onclick=()=>uniSetCompact(el("uniViewTools").dataset.compact!=="true");
   nodesLayer.addEventListener("click",e=>{const b=e.target.closest("[data-uni-fold]");if(b){e.stopPropagation();uniToggleFold(b.dataset.uniFold);}});
 }
 
@@ -4675,7 +4691,7 @@ addStickerButtonToUI();
   btn.addEventListener("click",()=>setHidden(!panel.hidden));
   backdrop.addEventListener("click",()=>setHidden(true));
   document.getElementById("buildStructured").addEventListener("click",()=>{if(mobile.matches){try{parseStrictSyntax(sourceInput.value);setHidden(true);requestAnimationFrame(()=>{uniFit();autoSave();});}catch(e){}}});
-  function adapt(){setHidden(mobile.matches);const toolbar=document.getElementById("uniViewTools");toolbar.dataset.compact=String(mobile.matches);const compact=document.getElementById("uniViewCompact");compact.textContent=mobile.matches?"⌃":"⌄";compact.setAttribute("aria-expanded",String(!mobile.matches));}
+  function adapt(){setHidden(mobile.matches);uniSetCompact(mobile.matches);}
   if(mobile.addEventListener)mobile.addEventListener("change",adapt);else mobile.addListener(adapt);
   adapt();
 })();
