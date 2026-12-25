@@ -680,7 +680,7 @@
  
 #uniViewTools{position:absolute;z-index:44;bottom:14px;left:12px;right:80px;max-width:780px;padding:8px;display:flex;flex-direction:column;gap:6px;border:1px solid #d4d4d4;border-radius:16px;background:#fafafaed;box-shadow:0 3px 14px #0001;font:12px system-ui;color:#404040}
 #uniViewTools .uni-row{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
-#uniViewTools button,#uniViewTools select{min-height:36px;border:1px solid #d4d4d4;background:white;border-radius:9px;padding:6px 9px;cursor:pointer;touch-action:manipulation;color:#404040;font:inherit}
+#uniViewTools button,#uniViewTools select{min-height:44px;border:1px solid #d4d4d4;background:white;border-radius:9px;padding:6px 9px;cursor:pointer;touch-action:manipulation;color:#404040;font:inherit}
 #uniViewTools button:disabled{opacity:.42;cursor:default}
 #uniViewTools button:focus-visible,#uniViewTools select:focus-visible,.uni-branch-toggle:focus-visible{outline:2px solid #737373;outline-offset:2px}
 #uniViewTools .uni-path{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
@@ -688,7 +688,7 @@
 .uni-branch-toggle{position:absolute;z-index:8;right:-12px;bottom:-12px;min-width:30px;height:30px;padding:0 5px;border:1px solid #aaa;border-radius:15px;background:#fff;color:#404040;font:600 12px system-ui;cursor:pointer;touch-action:manipulation;box-shadow:0 2px 6px #0002}
 .uni-note-count{position:absolute;top:-9px;right:-7px;background:#fff0aa;color:#594b26;border-radius:9px;border:1px solid #ddca82;padding:2px 5px;font:600 10px system-ui;pointer-events:none}
 body.uni-exporting .uni-branch-toggle,body.uni-exporting .uni-note-count,body.uni-exporting #uniViewTools{visibility:hidden!important}
-@media(max-width:600px){#uniViewTools{bottom:8px;left:6px;right:62px;padding:5px;max-height:42vh;overflow:auto}#uniViewTools button,#uniViewTools select{min-height:38px;padding:5px}}
+@media(max-width:600px){#uniViewTools{bottom:8px;left:6px;right:62px;padding:5px;max-height:42vh;overflow:auto}#uniViewTools button,#uniViewTools select{min-height:44px;padding:5px}}
 </style></head>
 <body>
 <div class="h-full w-full flex">
@@ -909,6 +909,7 @@ body.uni-exporting .uni-branch-toggle,body.uni-exporting .uni-note-count,body.un
     <section id="uniViewTools" aria-label="Навигация карты">
       <div class="uni-row">
         <button id="uniViewBack" type="button" title="Выйти на уровень выше">← Back</button>
+        <button id="uniViewOverview" type="button" title="Вернуться ко всей карте">Overview</button>
         <span id="uniViewPath" class="uni-path" aria-live="polite">Overview</span>
         <button id="uniViewFit" type="button" title="Уместить видимую карту">Fit</button>
         <button id="uniViewCompact" type="button" aria-expanded="true" title="Свернуть панель">⌄</button>
@@ -937,6 +938,9 @@ body.uni-exporting .uni-branch-toggle,body.uni-exporting .uni-note-count,body.un
       <li>Вставьте конспект → «Собрать карту»</li>
       <li>Перетаскивайте узлы, меняйте размер (8 хендлов по краям и углам)</li>
       <li>Двойной клик по узлу — редактирование текста с форматированием B/I/U</li>
+      <li>Панель навигации: Collapse / Expand — свернуть ветвь; Focus — изучить только выбранную ветвь; Overview — вернуться к карте.</li>
+      <li>Selected notes — заметки выбранного узла; Hide notes — только структура. Tree / Radial / Clusters / Outline — автоматические раскладки; Manual — свободное расположение.</li>
+      <li>Fit — показать видимую область целиком. JSON сохраняет всю карту, PNG/PDF — видимую часть.</li>
       <li><strong>Новое!</strong> Кнопка «📝 Текст» — создаёт свободный текстовый блок без фона</li>
       <li><strong>Новое!</strong> Кнопки A+/A- рядом с B/I/U меняют размер шрифта (8-128pt)</li>
       <li>Ctrl/Cmd + / - для изменения размера шрифта, Ctrl+0 для сброса</li>
@@ -1842,7 +1846,14 @@ function uniLayoutPositions(nodes, root, mode, noteMode) {
     function place(id,top){const g=groups.get(id),span=spans.get(id),c=kids(id);put(id,xs[depths.get(id)],top+(span-g.h)/2);const total=c.reduce((sum,v)=>sum+spans.get(v),0)+Math.max(0,c.length-1)*24;let y=top+(span-total)/2;for(const v of c){place(v,y);y+=spans.get(v)+24;}}
     place(root,0);
   }
-  const origin=output.get(root);for(const p of output.values()){p.x-=origin.x;p.y-=origin.y;}
+  // Park detached canvas objects in a separate lane, without changing their text or sizes.
+  const free=[...nodes.values()].filter(n=>n.id!==root&&!n.parentId&&(!n.isSticker||!n.noteAnchorId||!nodes.has(n.noteAnchorId))&&(!n.isSticker||noteMode!=="hidden"));
+  if(free.length){
+    const right=Math.max(...[...output].map(([id,p])=>p.x+size(nodes.get(id)).w/2));
+    let y=Math.min(...[...output].map(([id,p])=>p.y-size(nodes.get(id)).h/2));
+    for(const n of free){const z=size(n);output.set(n.id,{x:right+100+z.w/2,y:y+z.h/2});y+=z.h+40;}
+  }
+  const origin={...output.get(root)};for(const p of output.values()){p.x-=origin.x;p.y-=origin.y;}
   return output;
 }
 // END SMART NAVIGATION CORE
@@ -1888,6 +1899,7 @@ function uniSyncTools(){
   fold.disabled=!selected||!selected.children.length;fold.textContent=selected?.collapsed?"Expand":"Collapse";
   focus.disabled=!selected||selected.id===state.rootId||selected.id===state.focusId;
   document.getElementById("uniViewBack").disabled=!state.focusId;
+  document.getElementById("uniViewOverview").disabled=!state.focusId;
   document.getElementById("uniViewNotes").value=state.noteMode;
   document.getElementById("uniViewLayout").value=state.layoutMode;
   const path=[],seen=new Set();let n=state.nodes.get(state.focusId||state.rootId);
@@ -1919,6 +1931,7 @@ function uniBindTools(){
   el("uniViewExpandAll").onclick=()=>uniFoldAll(false);
   el("uniViewFocus").onclick=()=>uniFocus(state.primarySelectedId);
   el("uniViewBack").onclick=()=>uniFocus(state.nodes.get(state.focusId)?.parentId||state.rootId);
+  el("uniViewOverview").onclick=()=>uniFocus(state.rootId);
   el("uniViewFit").onclick=()=>{uniFit();autoSave();};
   el("uniViewNotes").onchange=e=>{if(state.inlineEditingId)closeInlineEditor(true);saveToHistory();state.noteMode=uniValidNotes(e.target.value);uniReflowIfActive();render();uniFit();autoSave();};
   el("uniViewLayout").onchange=e=>{if(state.inlineEditingId)closeInlineEditor(true);saveToHistory();state.layoutMode=uniValidLayout(e.target.value);uniReflowIfActive();render();uniFit();autoSave();};
