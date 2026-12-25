@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Уни-карты</title>
   <link rel="manifest" href="./manifest.webmanifest?v=3">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/uni-icon-180-v3.png">
@@ -689,9 +689,44 @@
 .uni-note-count{position:absolute;top:-9px;right:-7px;background:#fff0aa;color:#594b26;border-radius:9px;border:1px solid #ddca82;padding:2px 5px;font:600 10px system-ui;pointer-events:none}
 body.uni-exporting .uni-branch-toggle,body.uni-exporting .uni-note-count,body.uni-exporting #uniViewTools{visibility:hidden!important}
 @media(max-width:600px){#uniViewTools{bottom:8px;left:6px;right:62px;padding:5px;max-height:42vh;overflow:auto}#uniViewTools button,#uniViewTools select{min-height:44px;padding:5px}}
+
+/* Mobile chrome: full-width canvas, overlay editor, safe-area-aware controls. */
+#uniApp{width:100%;height:100%;height:100dvh;display:flex;position:relative;overflow:hidden}
+#uniEditorPanel{flex-shrink:0}
+#uniWorkspace{flex:1;min-width:0;position:relative}
+#introModal{z-index:11000;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));box-sizing:border-box}
+#introModal .onboarding-panel{width:min(100%,500px);max-height:100%;margin:0;padding:0;display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;border-radius:22px}
+.uni-intro-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid #e5e5e5;flex-shrink:0}
+.uni-intro-head h2{margin:0;font-size:clamp(16px,4vw,20px);line-height:1.3}
+#uniIntroX{width:44px;height:44px;flex-shrink:0;border:1px solid #d4d4d4;border-radius:12px;background:white;color:#404040;font-size:25px;line-height:1;touch-action:manipulation}
+.uni-intro-body{min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:4px 18px 14px;touch-action:pan-y}
+.uni-intro-body ul{margin-bottom:0}
+.uni-intro-footer{flex-shrink:0;padding:12px 18px;border-top:1px solid #e5e5e5;background:#fafafa}
+#closeIntroBtn{display:block;width:100%;min-height:44px;margin:0;touch-action:manipulation}
+body.uni-intro-open #exportContainer{visibility:hidden!important}
+body.uni-exporting #uniPanelToggle{visibility:hidden!important}
+@media(max-width:700px){
+  #uniEditorPanel{position:absolute;z-index:60;top:0;bottom:0;left:0;width:min(88vw,390px);max-width:100%;min-width:0;box-sizing:border-box;padding-top:calc(68px + env(safe-area-inset-top));padding-bottom:calc(16px + env(safe-area-inset-bottom));box-shadow:6px 0 24px #0002;overscroll-behavior:contain}
+  #uniWorkspace{width:100%;flex:1 1 100%}
+  #uniPanelToggle{position:fixed;top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));z-index:110;min-height:44px;padding:8px 10px}
+  #uniPanelToggle span{display:inline}
+  #exportContainer{top:max(8px,env(safe-area-inset-top))!important;right:max(8px,env(safe-area-inset-right))!important;z-index:100!important}
+  #exportContainer>button{min-height:44px;padding:8px 12px!important;font-size:12px!important}
+  #exportContainer>div{max-width:calc(100vw - 24px);max-height:65dvh;overflow:auto}
+  #openIntroBtn{top:calc(max(8px,env(safe-area-inset-top)) + 54px);right:max(8px,env(safe-area-inset-right));z-index:46}
+  #uniViewTools{bottom:calc(8px + env(safe-area-inset-bottom));left:max(6px,env(safe-area-inset-left));right:62px;max-height:34dvh;overflow:auto;overscroll-behavior:contain}
+  #uniViewTools .uni-row{gap:4px}
+  #uniViewTools .uni-path{flex-basis:100%;order:5}
+  #uniViewTools button,#uniViewTools select{font-size:11px;padding:5px 7px;min-height:44px}
+  #uniWorkspace .zoom-controls{bottom:calc(12px + env(safe-area-inset-bottom))}
+  #uniApp.uni-drawer-open #uniWorkspace #uniViewTools,#uniApp.uni-drawer-open #uniWorkspace .zoom-controls,#uniApp.uni-drawer-open #openIntroBtn{visibility:hidden}
+  #uniDrawerBackdrop{display:none;position:absolute;inset:0;z-index:55;border:0;background:#0003;touch-action:manipulation}
+  #uniApp.uni-drawer-open #uniDrawerBackdrop:not([hidden]){display:block}
+}
+@media(min-width:701px){#uniDrawerBackdrop{display:none!important}}
 </style></head>
 <body>
-<div class="h-full w-full flex">
+<div id="uniApp" class="h-full w-full flex">
   <aside id="uniEditorPanel" class="panel w-[390px] max-w-[48vw] min-w-[310px] p-4 overflow-y-auto">
     <h1 class="text-2xl font-semibold text-[#404040]">🦅 Уни-карты</h1>
     <p class="text-xs text-[#737373] mt-0.5">by @elizarayd • версия "Lola"</p>
@@ -893,7 +928,8 @@ body.uni-exporting .uni-branch-toggle,body.uni-exporting .uni-note-count,body.un
     <p id="status" class="mt-4 text-xs text-[#737373]"></p>
   </aside>
 
-  <main class="flex-1 relative" style="min-width:0">
+  <button id="uniDrawerBackdrop" type="button" aria-label="Закрыть панель" hidden></button>
+  <main id="uniWorkspace" class="flex-1 relative" style="min-width:0">
     <button id="uniPanelToggle" type="button" aria-controls="uniEditorPanel" aria-expanded="true" title="Hide panel"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg><span>Hide panel</span></button>
     <button id="openIntroBtn" class="intro-trigger-btn" title="Инструкция">🦅</button>
     <div id="mapShell" class="map-shell h-full w-full">
@@ -931,10 +967,10 @@ body.uni-exporting .uni-branch-toggle,body.uni-exporting .uni-note-count,body.un
   </main>
 </div>
 
-<div id="introModal" class="onboarding-modal">
+<div id="introModal" class="onboarding-modal" role="dialog" aria-modal="true" aria-labelledby="uniIntroTitle" aria-hidden="true">
   <div class="onboarding-panel">
-    <h2 class="text-xl font-semibold text-[#404040]">🦅 Добро пожаловать в Уни-карты</h2>
-    <ul class="mt-3 list-disc pl-5 text-[#525252] space-y-2">
+    <header class="uni-intro-head"><h2 id="uniIntroTitle" class="font-semibold text-[#404040]">🦅 Добро пожаловать в Уни-карты</h2><button id="uniIntroX" type="button" aria-label="Закрыть инструкцию">×</button></header>
+    <div class="uni-intro-body"><ul class="mt-3 list-disc pl-5 text-[#525252] space-y-2">
       <li>Вставьте конспект → «Собрать карту»</li>
       <li>Перетаскивайте узлы, меняйте размер (8 хендлов по краям и углам)</li>
       <li>Двойной клик по узлу — редактирование текста с форматированием B/I/U</li>
@@ -948,8 +984,8 @@ body.uni-exporting .uni-branch-toggle,body.uni-exporting .uni-note-count,body.un
       <li>Shift при перетаскивании — отключает прилипание</li>
       <li>Нажмите на пустой круг в палитре → выберите любой цвет → сохраните в палитру</li>
       <li>Экспорт — кнопка 💻➡️ справа вверху</li>
-    </ul>
-    <button id="closeIntroBtn" class="mt-5 w-full rounded-full bg-[#525252] text-white py-2 cursor-pointer">🐺 Понятно</button>
+    </ul></div>
+    <footer class="uni-intro-footer"><button id="closeIntroBtn" type="button" class="w-full rounded-full bg-[#525252] text-white py-2 cursor-pointer">🐺 Понятно</button></footer>
   </div>
 </div>
 
@@ -2994,11 +3030,26 @@ function onWheelMap(event) {
 }
 
 function openIntro() {
+  if (introModal.classList.contains("open")) return;
   introModal.classList.add("open");
+  introModal.setAttribute("aria-hidden","false");
+  document.body.classList.add("uni-intro-open");
+  document.getElementById("uniApp").inert=true;
+  document.getElementById("uniIntroX").focus({preventScroll:true});
 }
-
 function closeIntro() {
   introModal.classList.remove("open");
+  introModal.setAttribute("aria-hidden","true");
+  document.body.classList.remove("uni-intro-open");
+  document.getElementById("uniApp").inert=false;
+  try { localStorage.setItem("uni_intro_seen","1"); } catch(e) {}
+  const trigger=document.getElementById("openIntroBtn");
+  if(trigger && getComputedStyle(trigger).visibility!=="hidden") trigger.focus({preventScroll:true});
+}
+function maybeOpenIntro() {
+  let seen=false;
+  try {seen=localStorage.getItem("uni_intro_seen")==="1";} catch(e){}
+  if(!seen)openIntro();
 }
 
 function hideUIElements() {
@@ -4029,6 +4080,9 @@ document.querySelectorAll('.shape-preview').forEach(btn => {
 zoomInBtn.addEventListener("click", () => zoomBy(1.16));
 zoomOutBtn.addEventListener("click", () => zoomBy(1 / 1.16));
 closeIntroBtn.addEventListener("click", closeIntro);
+document.getElementById("uniIntroX").addEventListener("click",closeIntro);
+introModal.addEventListener("click",e=>{if(e.target===introModal)closeIntro();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&introModal.classList.contains("open")){e.preventDefault();e.stopImmediatePropagation();closeIntro();}},true);
 openIntroBtn.addEventListener("click", openIntro);
 mapShell.addEventListener("pointerdown", onPointerDownMap);
 mapShell.addEventListener("pointermove", onPointerMoveMap);
@@ -4118,10 +4172,10 @@ document.body.style.width = '100%';
 document.body.style.height = '100%';
 
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', () => { addExportButton(); openIntro(); });
+  document.addEventListener('DOMContentLoaded', () => { addExportButton(); maybeOpenIntro(); });
 } else {
   addExportButton();
-  openIntro();
+  maybeOpenIntro();
 }
 
 
@@ -4606,6 +4660,22 @@ addStickerButtonToUI();
 </script>
 <script>if ('serviceWorker' in navigator) window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(console.error));</script>
 <script>
-(()=>{const panel=document.getElementById('uniEditorPanel'),btn=document.getElementById('uniPanelToggle');function setHidden(hidden){panel.hidden=hidden;btn.setAttribute('aria-expanded',String(!hidden));const label=hidden?'Show panel':'Hide panel';btn.title=label;btn.setAttribute('aria-label',label);btn.querySelector('span').textContent=label;}btn.addEventListener('click',()=>setHidden(!panel.hidden));})();
+(()=>{
+  const panel=document.getElementById("uniEditorPanel"),btn=document.getElementById("uniPanelToggle"),app=document.getElementById("uniApp"),backdrop=document.getElementById("uniDrawerBackdrop"),mobile=matchMedia("(max-width:700px)");
+  function setHidden(hidden){
+    panel.hidden=hidden;
+    app.classList.toggle("uni-drawer-open",mobile.matches&&!hidden);
+    backdrop.hidden=!(mobile.matches&&!hidden);
+    btn.setAttribute("aria-expanded",String(!hidden));
+    const label=hidden?"Show panel":"Hide panel";
+    btn.title=label;btn.setAttribute("aria-label",label);btn.querySelector("span").textContent=label;
+  }
+  btn.addEventListener("click",()=>setHidden(!panel.hidden));
+  backdrop.addEventListener("click",()=>setHidden(true));
+  document.getElementById("buildStructured").addEventListener("click",()=>{if(mobile.matches){try{parseStrictSyntax(sourceInput.value);setHidden(true);requestAnimationFrame(()=>{uniFit();autoSave();});}catch(e){}}});
+  function adapt(){setHidden(mobile.matches);const toolbar=document.getElementById("uniViewTools");toolbar.dataset.compact=String(mobile.matches);const compact=document.getElementById("uniViewCompact");compact.textContent=mobile.matches?"⌃":"⌄";compact.setAttribute("aria-expanded",String(!mobile.matches));}
+  if(mobile.addEventListener)mobile.addEventListener("change",adapt);else mobile.addListener(adapt);
+  adapt();
+})();
 </script></body>
 </html>
