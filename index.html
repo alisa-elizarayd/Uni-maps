@@ -3522,663 +3522,301 @@ function insertIntermediateAbove() {
   setStatus(`✅ Промежуточный узел "${newNodeText.trim()}" вставлен перед "${childNode.text}"`);
 }
 
-// ========== БЛОК ЭКСПОРТА (оставлен без изменений) ==========
+// ========== ЭКСПОРТ: Canvas без внешних библиотек ==========
+let uniExportBusy = false;
+function uniExportAppleMobile() {
+  return /iPad|iPhone|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
 
-async function exportPNG_Colored() {
-  const container = document.getElementById('mapShell');
-  const stage = document.getElementById('mapStage');
-  if (!container) { alert("Контейнер не найден"); return; }
-  
-  showLoading(true);
-  
-  const allNodes = document.querySelectorAll('.node');
-  const originalShadows = [];
-  allNodes.forEach(node => {
-    originalShadows.push({ node, shadow: node.style.boxShadow });
-    node.style.boxShadow = 'none';
+// Render the actual browser text layout, including line wrapping and formatting.
+function uniExportText(ctx, label, origin) {
+  const box = label.getBoundingClientRect();
+  const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  let textNode;
+  ctx.save();
+  if (label.closest(".sticker")) {
+    ctx.beginPath();
+    ctx.rect(box.left-origin.left, box.top-origin.top, box.width, box.height);
+    ctx.clip();
+  }
+  while ((textNode = walker.nextNode())) {
+    const value = textNode.nodeValue;
+    if (!value) continue;
+    const style = getComputedStyle(textNode.parentElement);
+    const underline = !!textNode.parentElement.closest('u') ||
+      style.textDecorationLine.includes('underline');
+    ctx.font = [style.fontStyle, style.fontWeight, style.fontSize, style.fontFamily].join(" ");
+    ctx.fillStyle = style.color;
+    ctx.strokeStyle = style.color;
+    ctx.textBaseline = "alphabetic";
+    const metrics = ctx.measureText("Mg");
+    const size = parseFloat(style.fontSize);
+    const ascent = metrics.fontBoundingBoxAscent ?? size * .8;
+    const descent = metrics.fontBoundingBoxDescent ?? size * .2;
+    let run = null;
+    function flush() {
+      if (!run) return;
+      const x = run.left-origin.left;
+      const baseline = run.top-origin.top+(run.height-ascent-descent)/2+ascent;
+      ctx.fillText(run.text, x, baseline);
+      if (underline) {
+        ctx.lineWidth = Math.max(1, size/16);
+        ctx.beginPath();
+        ctx.moveTo(x, baseline+size*.1);
+        ctx.lineTo(run.right-origin.left, baseline+size*.1);
+        ctx.stroke();
+      }
+      run = null;
+    }
+    const parts = typeof Intl.Segmenter === "function"
+      ? [...new Intl.Segmenter(undefined,{granularity:"grapheme"}).segment(value)].map(s=>s.segment)
+      : Array.from(value);
+    let offset = 0;
+    for (const part of parts) {
+      range.setStart(textNode, offset);
+      offset += part.length;
+      range.setEnd(textNode, offset);
+      const rect = range.getBoundingClientRect();
+      if (!rect.width || !rect.height) { flush(); continue; }
+      if (!run || Math.abs(rect.top-run.top) > .5 ||
+          Math.abs(rect.left-run.right) > 2) {
+        flush();
+        run = {text:part,left:rect.left,right:rect.right,top:rect.top,height:rect.height};
+      } else {
+        run.text += part;
+        run.right = rect.right;
+      }
+    }
+    flush();
+  }
+  ctx.restore();
+}
+
+function uniExportRoundRect(ctx,x,y,w,h,style) {
+  const r = [style.borderTopLeftRadius,style.borderTopRightRadius,
+    style.borderBottomRightRadius,style.borderBottomLeftRadius]
+    .map(v=>Math.max(0,parseFloat(v)||0));
+  const k = Math.min(1,w/(r[0]+r[1]||1),w/(r[2]+r[3]||1),
+    h/(r[0]+r[3]||1),h/(r[1]+r[2]||1));
+  const [a,b,c,d]=r.map(v=>v*k);
+  ctx.beginPath(); ctx.moveTo(x+a,y); ctx.lineTo(x+w-b,y);
+  ctx.quadraticCurveTo(x+w,y,x+w,y+b); ctx.lineTo(x+w,y+h-c);
+  ctx.quadraticCurveTo(x+w,y+h,x+w-c,y+h); ctx.lineTo(x+d,y+h);
+  ctx.quadraticCurveTo(x,y+h,x,y+h-d); ctx.lineTo(x,y+a);
+  ctx.quadraticCurveTo(x,y,x+a,y); ctx.closePath();
+}
+
+function uniExportCanvas(transparent, ratio) {
+  // A measurement copy avoids moving the live map, changing zoom or selections.
+  const source = document.getElementById("nodesLayer");
+  const shellStyle = getComputedStyle(mapShell);
+  const clone = source.cloneNode(true);
+  clone.removeAttribute("id");
+  clone.style.cssText = "position:fixed;left:-100000px;top:0;width:"+
+    source.offsetWidth+"px;height:"+source.offsetHeight+"px;pointer-events:none;visibility:hidden;";
+  clone.setAttribute("aria-hidden","true");
+  clone.querySelectorAll(".node").forEach(el=>{
+    el.classList.remove("selected","editing");
+    el.style.setProperty("transform","translate(-50%, -50%)","important");
+    el.style.setProperty("transition","none","important");
+    el.querySelectorAll(".resize-handle,.uni-branch-toggle,.uni-note-count").forEach(n=>n.remove());
   });
-  
-  hideUIElements();
-  if (state.inlineEditingId && typeof closeInlineEditor === 'function') closeInlineEditor(true);
-  
-  const originalOverflow = container.style.overflow;
-  const originalPosition = stage.style.position;
-  const originalPanX = state.panX;
-  const originalPanY = state.panY;
-  const originalScale = state.scale;
-  
+  document.body.appendChild(clone);
+  let canvas;
   try {
-    state.panX = 0;
-    state.panY = 0;
-    state.scale = 1;
-    updateTransform();
-    
-    container.style.overflow = 'visible';
-    stage.style.position = 'relative';
-    
-    await new Promise(r => setTimeout(r, 150));
-    
-    const nodes = document.querySelectorAll('.node');
-    const edgesSvg = document.getElementById('edges');
-    
-    if (nodes.length === 0) throw new Error("Нет узлов для экспорта");
-    
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    
-    nodes.forEach(node => {
-      const left = parseFloat(node.style.left);
-      const top = parseFloat(node.style.top);
-      const width = node.offsetWidth;
-      const height = node.offsetHeight;
-      
-      const nodeLeft = left - width / 2;
-      const nodeRight = left + width / 2;
-      const nodeTop = top - height / 2;
-      const nodeBottom = top + height / 2;
-      const padding = 30;
-      
-      minX = Math.min(minX, nodeLeft - padding);
-      maxX = Math.max(maxX, nodeRight + padding);
-      minY = Math.min(minY, nodeTop - padding);
-      maxY = Math.max(maxY, nodeBottom + padding);
+    const nodes = [...clone.querySelectorAll(".node")];
+    if (!nodes.length) throw new Error("Нет узлов для экспорта");
+    const origin = clone.getBoundingClientRect();
+    let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+    const include=(x,y,w,h)=>{
+      if (![x,y,w,h].every(Number.isFinite)) throw new Error("Некорректные размеры карты");
+      minX=Math.min(minX,x); minY=Math.min(minY,y);
+      maxX=Math.max(maxX,x+w); maxY=Math.max(maxY,y+h);
+    };
+    const rects = nodes.map(el=>{
+      const r=el.getBoundingClientRect();
+      const bounds={el,x:r.left-origin.left,y:r.top-origin.top,w:r.width,h:r.height};
+      include(bounds.x,bounds.y,bounds.w,bounds.h);
+      return bounds;
     });
-    
-    if (edgesSvg) {
-      const linePaths = edgesSvg.querySelectorAll('.line');
-      linePaths.forEach(line => {
-        const bbox = line.getBBox();
-        if (bbox.x !== undefined) {
-          minX = Math.min(minX, bbox.x - 20);
-          minY = Math.min(minY, bbox.y - 20);
-          maxX = Math.max(maxX, bbox.x + bbox.width + 20);
-          maxY = Math.max(maxY, bbox.y + bbox.height + 20);
-        }
-      });
-    }
-    
-    const safePadding = 60;
-    const cropX = minX - safePadding;
-    const cropY = minY - safePadding;
-    const cropWidth = (maxX - minX) + safePadding * 2;
-    const cropHeight = (maxY - minY) + safePadding * 2;
-    const bgColor = mapShell.style.background || '#FAFAFA';
-    
-    const canvas = await htmlToImage.toCanvas(container, {
-      pixelRatio: 3,
-      backgroundColor: bgColor,
-      quality: 1,
-      width: cropWidth,
-      height: cropHeight,
-      style: {
-        transform: `translate(${-cropX}px, ${-cropY}px)`,
-        transformOrigin: 'top left'
+    const paths=[...document.querySelectorAll("#edges .line")];
+    for(const path of paths){const b=path.getBBox();include(b.x,b.y,b.width,b.height);}
+    const x0=minX-90,y0=minY-90,w=Math.ceil(maxX-minX+180),h=Math.ceil(maxY-minY+180);
+    // WebKit can reject large canvases outright. Bound both side and pixel area.
+    const mobile=uniExportAppleMobile() || /Android/i.test(navigator.userAgent);
+    const cap=mobile?4096:8192, pixels=mobile?10000000:24000000;
+    const actual=Math.min(ratio,cap/w,cap/h,Math.sqrt(pixels/w/h));
+    canvas=document.createElement("canvas");
+    canvas.width=Math.max(1,Math.floor(w*actual));
+    canvas.height=Math.max(1,Math.floor(h*actual));
+    const ctx=canvas.getContext("2d");
+    if(!ctx) throw new Error("Недостаточно памяти для экспорта");
+    ctx.scale(canvas.width/w,canvas.height/h);
+    ctx.translate(-x0,-y0);
+    if(!transparent){
+      ctx.fillStyle=shellStyle.backgroundColor || "#FAFAFA";
+      ctx.fillRect(x0,y0,w,h);
+      if(actual>=.2 && shellStyle.backgroundImage.includes("radial-gradient")){
+        ctx.fillStyle="rgba(0,0,0,.05)";
+        for(let x=Math.floor(x0/32)*32+6.4;x<x0+w;x+=32)
+          for(let y=Math.floor(y0/32)*32+9.6;y<y0+h;y+=32){
+            ctx.beginPath();ctx.arc(x,y,1,0,Math.PI*2);ctx.fill();
+          }
       }
-    });
-    
-    const dataUrl = canvas.toDataURL('image/png');
-    const link = document.createElement('a');
-    link.download = `ankara_colored_${getDateString()}.png`;
-    link.href = dataUrl;
-    link.click();
-    setStatus("✅ PNG сохранён!");
-    
-  } catch (error) {
-    console.error('Export error:', error);
-    setStatus("❌ Ошибка: " + error.message, true);
-  } finally {
-    originalShadows.forEach(({ node, shadow }) => { node.style.boxShadow = shadow; });
-    container.style.overflow = originalOverflow;
-    stage.style.position = originalPosition;
-    state.panX = originalPanX;
-    state.panY = originalPanY;
-    state.scale = originalScale;
-    updateTransform();
-    showUIElements();
-    showLoading(false);
-    if (typeof render === 'function') render();
-  }
+    }
+    for(const path of paths){
+      const s=getComputedStyle(path);
+      ctx.strokeStyle=s.stroke;
+      ctx.lineWidth=parseFloat(s.strokeWidth)||2;
+      ctx.lineCap=s.strokeLinecap;
+      ctx.lineJoin=s.strokeLinejoin;
+      ctx.setLineDash(s.strokeDasharray==="none"?[]:
+        s.strokeDasharray.split(/[,\s]+/).map(parseFloat).filter(Number.isFinite));
+      ctx.stroke(new Path2D(path.getAttribute("d")));
+    }
+    ctx.setLineDash([]);
+    for(const {el,x,y,w,h} of rects){
+      const s=getComputedStyle(el);
+      if(!el.classList.contains("plain-text")){
+        uniExportRoundRect(ctx,x,y,w,h,s);
+        ctx.fillStyle=s.backgroundColor;ctx.fill();
+        if(parseFloat(s.borderTopWidth)>0){
+          ctx.lineWidth=parseFloat(s.borderTopWidth);ctx.strokeStyle=s.borderTopColor;ctx.stroke();
+        }
+        if(el.classList.contains("sticker")){
+          ctx.save();ctx.clip();ctx.fillStyle="rgba(0,0,0,.08)";
+          ctx.beginPath();ctx.moveTo(x+w,y+h-30);ctx.lineTo(x+w,y+h);
+          ctx.lineTo(x+w-30,y+h);ctx.closePath();ctx.fill();ctx.restore();
+        }
+      }
+      const label=el.querySelector(".node-label");
+      if(label) uniExportText(ctx,label,origin);
+    }
+    return {canvas,limited:actual<ratio-.01};
+  } catch(error) {
+    if(canvas){canvas.width=1;canvas.height=1;}
+    throw error;
+  } finally { clone.remove(); }
 }
 
-// export png 
-
-async function exportPNG_Transparent() {
-  const container = document.getElementById('mapShell');
-  const stage = document.getElementById('mapStage');
-  if (!container) { alert("Контейнер не найден"); return; }
-  
-  showLoading(true);
-  
-  const allNodes = document.querySelectorAll('.node');
-  const originalShadows = [];
-  allNodes.forEach(node => {
-    originalShadows.push({ node, shadow: node.style.boxShadow });
-    node.style.boxShadow = 'none';
+function uniExportBlob(canvas,type,quality) {
+  return new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(new Error("Генерация заняла слишком долго. Попробуйте меньшую видимую ветку.")),20000);
+    try {
+      canvas.toBlob(blob=>{
+        clearTimeout(timer);
+        if(blob && blob.size) resolve(blob);
+        else reject(new Error("Не удалось создать файл. Попробуйте меньшую видимую ветку."));
+      },type,quality);
+    } catch(error){clearTimeout(timer);reject(error);}
   });
-  
-  hideUIElements();
-  if (state.inlineEditingId && typeof closeInlineEditor === 'function') closeInlineEditor(true);
-  
-  const originalOverflow = container.style.overflow;
-  const originalPosition = stage.style.position;
-  const originalPanX = state.panX;
-  const originalPanY = state.panY;
-  const originalScale = state.scale;
-  const originalContainerBg = container.style.background;
-  const originalBodyBg = document.body.style.background;
-  const originalHtmlBg = document.documentElement.style.background;
-  
+}
+
+// Single-page A4 PDF, containing the same raster image as before; no CDN.
+function uniExportPdfBlob(jpeg,width,height) {
+  const landscape=width>=height;
+  const pw=landscape?841.89:595.28, ph=landscape?595.28:841.89;
+  const scale=Math.min(pw/width,ph/height), iw=width*scale, ih=height*scale;
+  const commands="q\n"+iw.toFixed(3)+" 0 0 "+ih.toFixed(3)+" "+
+    ((pw-iw)/2).toFixed(3)+" "+((ph-ih)/2).toFixed(3)+" cm\n/Im0 Do\nQ\n";
+  const parts=[], offsets=[0]; let length=0;
+  const enc=new TextEncoder();
+  function add(data){const bytes=typeof data==="string"?enc.encode(data):data;parts.push(bytes);length+=bytes.size??bytes.byteLength;}
+  function obj(id,body,stream){offsets[id]=length;add(id+" 0 obj\n"+body);
+    if(stream!==undefined){add("\nstream\n");add(stream);add("\nendstream");}
+    add("\nendobj\n");}
+  add("%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n");
+  obj(1,"<< /Type /Catalog /Pages 2 0 R >>");
+  obj(2,"<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+  obj(3,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+pw+" "+ph+"] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>");
+  obj(4,"<< /Type /XObject /Subtype /Image /Width "+width+" /Height "+height+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+jpeg.size+" >>",jpeg);
+  obj(5,"<< /Length "+enc.encode(commands).length+" >>",commands);
+  const xref=length;
+  add("xref\n0 6\n0000000000 65535 f \n"+offsets.slice(1).map(n=>String(n).padStart(10,"0")+" 00000 n \n").join("")+
+      "trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n");
+  return new Blob(parts,{type:"application/pdf"});
+}
+
+function uniExportReady(blob,filename,limited) {
+  const previous=document.getElementById("uniExportReady");
+  if(previous) previous.querySelector("#uniExportClose")?.click();
+  const url=URL.createObjectURL(blob);
+  const modal=document.createElement("div");
+  modal.id="uniExportReady";
+  modal.setAttribute("role","dialog");
+  modal.setAttribute("aria-modal","true");
+  modal.setAttribute("aria-label","Файл готов");
+  modal.style.cssText="position:fixed;inset:0;z-index:1100;display:grid;place-items:center;background:rgba(0,0,0,.45);padding:16px;";
+  modal.innerHTML='<div style="background:white;color:#262626;width:min(100%,360px);padding:22px;border-radius:22px;display:grid;gap:12px;box-shadow:0 12px 40px #0003;"><strong style="font-size:20px">Файл готов</strong><p id="uniExportInfo" style="font-size:14px;overflow-wrap:anywhere;margin:0"></p><button id="uniExportShare" type="button" style="min-height:48px;background:#404040;color:white;border:0;border-radius:12px;font-weight:600">Сохранить / Поделиться</button><a id="uniExportDownload" style="display:block;text-align:center;padding:12px;border:1px solid #bbb;border-radius:12px;color:#262626" >Скачать файл</a><a id="uniExportPreview" target="_blank" rel="noopener" style="text-align:center;padding:8px;color:#444;text-decoration:underline">Открыть файл</a><button type="button" id="uniExportClose" style="min-height:42px;border:0;border-radius:12px;background:#eee;color:#262626">Закрыть</button></div>';
+  const query=id=>modal.querySelector("#"+id);
+  const info=query("uniExportInfo");
+  info.textContent=filename+" · "+(blob.size/1024/1024).toFixed(2)+" МБ"+(limited?" · Размер адаптирован к памяти устройства.":"");
+  const download=query("uniExportDownload");
+  download.href=url; download.download=filename;
+  query("uniExportPreview").href=url;
+  const share=query("uniExportShare");
+  let file=null,canShare=false;
   try {
-    state.panX = 0;
-    state.panY = 0;
-    state.scale = 1;
-    updateTransform();
-    
-    container.style.overflow = 'visible';
-    stage.style.position = 'relative';
-    container.style.background = 'transparent';
-    document.body.style.background = 'transparent';
-    document.documentElement.style.background = 'transparent';
-    
-    await new Promise(r => setTimeout(r, 150));
-    
-    const nodes = document.querySelectorAll('.node');
-    const edgesSvg = document.getElementById('edges');
-    
-    if (nodes.length === 0) throw new Error("Нет узлов для экспорта");
-    
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    
-    nodes.forEach(node => {
-      const left = parseFloat(node.style.left);
-      const top = parseFloat(node.style.top);
-      const width = node.offsetWidth;
-      const height = node.offsetHeight;
-      
-      const nodeLeft = left - width / 2;
-      const nodeRight = left + width / 2;
-      const nodeTop = top - height / 2;
-      const nodeBottom = top + height / 2;
-      const padding = 30;
-      
-      minX = Math.min(minX, nodeLeft - padding);
-      maxX = Math.max(maxX, nodeRight + padding);
-      minY = Math.min(minY, nodeTop - padding);
-      maxY = Math.max(maxY, nodeBottom + padding);
-    });
-    
-    if (edgesSvg) {
-      const linePaths = edgesSvg.querySelectorAll('.line');
-      linePaths.forEach(line => {
-        const bbox = line.getBBox();
-        if (bbox.x !== undefined) {
-          minX = Math.min(minX, bbox.x - 20);
-          minY = Math.min(minY, bbox.y - 20);
-          maxX = Math.max(maxX, bbox.x + bbox.width + 20);
-          maxY = Math.max(maxY, bbox.y + bbox.height + 20);
-        }
-      });
-    }
-    
-    const safePadding = 60;
-    const cropX = minX - safePadding;
-    const cropY = minY - safePadding;
-    const cropWidth = (maxX - minX) + safePadding * 2;
-    const cropHeight = (maxY - minY) + safePadding * 2;
-    
-    const canvas = await htmlToImage.toCanvas(container, {
-      pixelRatio: 3,
-      backgroundColor: null,
-      quality: 1,
-      width: cropWidth,
-      height: cropHeight,
-      style: {
-        transform: `translate(${-cropX}px, ${-cropY}px)`,
-        transformOrigin: 'top left'
-      }
-    });
-    
-    const dataUrl = canvas.toDataURL('image/png');
-    const link = document.createElement('a');
-    link.download = `ankara_transparent_${getDateString()}.png`;
-    link.href = dataUrl;
-    link.click();
-    setStatus("✅ PNG с прозрачным фоном сохранён!");
-    
-  } catch (error) {
-    console.error('Export error:', error);
-    setStatus("❌ Ошибка: " + error.message, true);
-  } finally {
-    originalShadows.forEach(({ node, shadow }) => { node.style.boxShadow = shadow; });
-    container.style.overflow = originalOverflow;
-    stage.style.position = originalPosition;
-    container.style.background = originalContainerBg;
-    document.body.style.background = originalBodyBg;
-    document.documentElement.style.background = originalHtmlBg;
-    state.panX = originalPanX;
-    state.panY = originalPanY;
-    state.scale = originalScale;
-    updateTransform();
-    showUIElements();
-    showLoading(false);
-    if (typeof render === 'function') render();
+    file=new File([blob],filename,{type:blob.type});
+    canShare=!!navigator.share && !!navigator.canShare && navigator.canShare({files:[file]});
+  } catch(e){}
+  share.hidden=!canShare;
+  share.style.display=canShare?"block":"none";
+  share.onclick=async()=>{
+    // Must run in this fresh click handler, not after asynchronous generation.
+    try { await navigator.share({files:[file]}); setStatus("Файл передан в меню сохранения."); }
+    catch(error){if(error.name!=="AbortError") info.textContent="Не удалось открыть меню. Используйте «Скачать файл» или «Открыть файл».";}
+  };
+  const close=()=>{modal.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);};
+  query("uniExportClose").onclick=close;
+  download.onclick=()=>setStatus("Файл готов к скачиванию.");
+  if(uniExportAppleMobile() || navigator.standalone || matchMedia("(display-mode: standalone)").matches) {
+    document.body.appendChild(modal);
+    (canShare?share:download).focus();
+  } else {
+    document.body.appendChild(modal);
+    download.click();
+    close();
   }
 }
 
-
-
-  
-///async function exportPNGHQ_Colored() {
-
-async function exportPNGHQ_Colored() {
-  const container = document.getElementById('mapShell');
-  const stage = document.getElementById('mapStage');
-  if (!container) { alert("Контейнер не найден"); return; }
-  
+async function uniExportRun({transparent=false,ratio=3,pdf=false}={}) {
+  if(uniExportBusy) return;
+  uniExportBusy=true;
+  let canvas;
   showLoading(true);
-  
-  const allNodes = document.querySelectorAll('.node');
-  const originalShadows = [];
-  allNodes.forEach(node => {
-    originalShadows.push({ node, shadow: node.style.boxShadow });
-    node.style.boxShadow = 'none';
-  });
-  
-  hideUIElements();
-  if (state.inlineEditingId && typeof closeInlineEditor === 'function') closeInlineEditor(true);
-  
-  const originalOverflow = container.style.overflow;
-  const originalPosition = stage.style.position;
-  const originalPanX = state.panX;
-  const originalPanY = state.panY;
-  const originalScale = state.scale;
-  
-  try {
-    state.panX = 0;
-    state.panY = 0;
-    state.scale = 1;
-    updateTransform();
-    
-    container.style.overflow = 'visible';
-    stage.style.position = 'relative';
-    
-    await new Promise(r => setTimeout(r, 150));
-    
-    const nodes = document.querySelectorAll('.node');
-    const edgesSvg = document.getElementById('edges');
-    
-    if (nodes.length === 0) throw new Error("Нет узлов для экспорта");
-    
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    
-    nodes.forEach(node => {
-      const left = parseFloat(node.style.left);
-      const top = parseFloat(node.style.top);
-      const width = node.offsetWidth;
-      const height = node.offsetHeight;
-      
-      const nodeLeft = left - width / 2;
-      const nodeRight = left + width / 2;
-      const nodeTop = top - height / 2;
-      const nodeBottom = top + height / 2;
-      const padding = 30;
-      
-      minX = Math.min(minX, nodeLeft - padding);
-      maxX = Math.max(maxX, nodeRight + padding);
-      minY = Math.min(minY, nodeTop - padding);
-      maxY = Math.max(maxY, nodeBottom + padding);
-    });
-    
-    if (edgesSvg) {
-      const linePaths = edgesSvg.querySelectorAll('.line');
-      linePaths.forEach(line => {
-        const bbox = line.getBBox();
-        if (bbox.x !== undefined) {
-          minX = Math.min(minX, bbox.x - 20);
-          minY = Math.min(minY, bbox.y - 20);
-          maxX = Math.max(maxX, bbox.x + bbox.width + 20);
-          maxY = Math.max(maxY, bbox.y + bbox.height + 20);
-        }
-      });
-    }
-    
-    const safePadding = 60;
-    const cropX = minX - safePadding;
-    const cropY = minY - safePadding;
-    const cropWidth = (maxX - minX) + safePadding * 2;
-    const cropHeight = (maxY - minY) + safePadding * 2;
-    const bgColor = mapShell.style.background || '#FAFAFA';
-    
-    const canvas = await htmlToImage.toCanvas(container, {
-      pixelRatio: 5,
-      backgroundColor: bgColor,
-      quality: 1,
-      width: cropWidth,
-      height: cropHeight,
-      style: {
-        transform: `translate(${-cropX}px, ${-cropY}px)`,
-        transformOrigin: 'top left'
-      }
-    });
-    
-    const dataUrl = canvas.toDataURL('image/png');
-    const link = document.createElement('a');
-    link.download = `ankara_hq_colored_${getDateString()}.png`;
-    link.href = dataUrl;
-    link.click();
-    setStatus("✅ PNG HQ (цветной) сохранён!");
-    
-  } catch (error) {
-    console.error('Export error:', error);
-    setStatus("❌ Ошибка: " + error.message, true);
-  } finally {
-    originalShadows.forEach(({ node, shadow }) => { node.style.boxShadow = shadow; });
-    container.style.overflow = originalOverflow;
-    stage.style.position = originalPosition;
-    state.panX = originalPanX;
-    state.panY = originalPanY;
-    state.scale = originalScale;
-    updateTransform();
-    showUIElements();
+  try{
+    if(state.inlineEditingId) closeInlineEditor(true);
+    await new Promise(resolve=>setTimeout(resolve,30));
+    const result=uniExportCanvas(transparent,ratio);
+    canvas=result.canvas;
+    const image=await uniExportBlob(canvas,pdf?"image/jpeg":"image/png",.98);
+    const blob=pdf?uniExportPdfBlob(image,canvas.width,canvas.height):image;
+    const filename=pdf?"ankara_"+getDateString()+".pdf":
+      "ankara_"+(ratio===5?"HQ_":"")+(transparent?"transparent_":"colored_")+getDateString()+".png";
     showLoading(false);
-    if (typeof render === 'function') render();
-  }
-}
-
-//async function exportPNGHQ_Transparent() {
-
-async function exportPNGHQ_Transparent() {
-  const container = document.getElementById('mapShell');
-  const stage = document.getElementById('mapStage');
-  if (!container) { alert("Контейнер не найден"); return; }
-  
-  showLoading(true);
-  
-  const allNodes = document.querySelectorAll('.node');
-  const originalShadows = [];
-  allNodes.forEach(node => {
-    originalShadows.push({ node, shadow: node.style.boxShadow });
-    node.style.boxShadow = 'none';
-  });
-  
-  hideUIElements();
-  if (state.inlineEditingId && typeof closeInlineEditor === 'function') closeInlineEditor(true);
-  
-  const originalOverflow = container.style.overflow;
-  const originalPosition = stage.style.position;
-  const originalPanX = state.panX;
-  const originalPanY = state.panY;
-  const originalScale = state.scale;
-  const originalContainerBg = container.style.background;
-  const originalBodyBg = document.body.style.background;
-  const originalHtmlBg = document.documentElement.style.background;
-  
-  try {
-    state.panX = 0;
-    state.panY = 0;
-    state.scale = 1;
-    updateTransform();
-    
-    container.style.overflow = 'visible';
-    stage.style.position = 'relative';
-    container.style.background = 'transparent';
-    document.body.style.background = 'transparent';
-    document.documentElement.style.background = 'transparent';
-    
-    await new Promise(r => setTimeout(r, 150));
-    
-    const nodes = document.querySelectorAll('.node');
-    const edgesSvg = document.getElementById('edges');
-    
-    if (nodes.length === 0) throw new Error("Нет узлов для экспорта");
-    
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    
-    nodes.forEach(node => {
-      const left = parseFloat(node.style.left);
-      const top = parseFloat(node.style.top);
-      const width = node.offsetWidth;
-      const height = node.offsetHeight;
-      
-      const nodeLeft = left - width / 2;
-      const nodeRight = left + width / 2;
-      const nodeTop = top - height / 2;
-      const nodeBottom = top + height / 2;
-      const padding = 30;
-      
-      minX = Math.min(minX, nodeLeft - padding);
-      maxX = Math.max(maxX, nodeRight + padding);
-      minY = Math.min(minY, nodeTop - padding);
-      maxY = Math.max(maxY, nodeBottom + padding);
-    });
-    
-    if (edgesSvg) {
-      const linePaths = edgesSvg.querySelectorAll('.line');
-      linePaths.forEach(line => {
-        const bbox = line.getBBox();
-        if (bbox.x !== undefined) {
-          minX = Math.min(minX, bbox.x - 20);
-          minY = Math.min(minY, bbox.y - 20);
-          maxX = Math.max(maxX, bbox.x + bbox.width + 20);
-          maxY = Math.max(maxY, bbox.y + bbox.height + 20);
-        }
-      });
-    }
-    
-    const safePadding = 60;
-    const cropX = minX - safePadding;
-    const cropY = minY - safePadding;
-    const cropWidth = (maxX - minX) + safePadding * 2;
-    const cropHeight = (maxY - minY) + safePadding * 2;
-    
-    const canvas = await htmlToImage.toCanvas(container, {
-      pixelRatio: 5,
-      backgroundColor: null,
-      quality: 1,
-      width: cropWidth,
-      height: cropHeight,
-      style: {
-        transform: `translate(${-cropX}px, ${-cropY}px)`,
-        transformOrigin: 'top left'
-      }
-    });
-    
-    const dataUrl = canvas.toDataURL('image/png');
-    const link = document.createElement('a');
-    link.download = `ankara_hq_transparent_${getDateString()}.png`;
-    link.href = dataUrl;
-    link.click();
-    setStatus("✅ PNG HQ (прозрачный) сохранён!");
-    
-  } catch (error) {
-    console.error('Export error:', error);
-    setStatus("❌ Ошибка: " + error.message, true);
-  } finally {
-    originalShadows.forEach(({ node, shadow }) => { node.style.boxShadow = shadow; });
-    container.style.overflow = originalOverflow;
-    stage.style.position = originalPosition;
-    container.style.background = originalContainerBg;
-    document.body.style.background = originalBodyBg;
-    document.documentElement.style.background = originalHtmlBg;
-    state.panX = originalPanX;
-    state.panY = originalPanY;
-    state.scale = originalScale;
-    updateTransform();
-    showUIElements();
+    uniExportReady(blob,filename,result.limited);
+    setStatus("Файл готов: "+filename);
+  }catch(error){
+    console.error("Uni Maps export:",error);
     showLoading(false);
-    if (typeof render === 'function') render();
-  }
-}
-
-
-
-
-
- 
-
-async function exportPDF() {
-  const container = document.getElementById('mapShell');
-  const stage = document.getElementById('mapStage');
-  if (!container) { alert("Контейнер не найден"); return; }
-  
-  showLoading(true);
-  
-  const allNodes = document.querySelectorAll('.node');
-  const originalShadows = [];
-  allNodes.forEach(node => {
-    originalShadows.push({ node, shadow: node.style.boxShadow });
-    node.style.boxShadow = 'none';
-  });
-  
-  hideUIElements();
-  if (state.inlineEditingId && typeof closeInlineEditor === 'function') closeInlineEditor(true);
-  
-  const originalOverflow = container.style.overflow;
-  const originalPosition = stage.style.position;
-  const originalPanX = state.panX;
-  const originalPanY = state.panY;
-  const originalScale = state.scale;
-  
-  try {
-    state.panX = 0;
-    state.panY = 0;
-    state.scale = 1;
-    updateTransform();
-    
-    container.style.overflow = 'visible';
-    stage.style.position = 'relative';
-    
-    await new Promise(r => setTimeout(r, 150));
-    
-    const nodes = document.querySelectorAll('.node');
-    const edgesSvg = document.getElementById('edges');
-    
-    if (nodes.length === 0) throw new Error("Нет узлов для экспорта");
-    
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    
-    nodes.forEach(node => {
-      const left = parseFloat(node.style.left);
-      const top = parseFloat(node.style.top);
-      const width = node.offsetWidth;
-      const height = node.offsetHeight;
-      
-      const nodeLeft = left - width / 2;
-      const nodeRight = left + width / 2;
-      const nodeTop = top - height / 2;
-      const nodeBottom = top + height / 2;
-      const padding = 30;
-      
-      minX = Math.min(minX, nodeLeft - padding);
-      maxX = Math.max(maxX, nodeRight + padding);
-      minY = Math.min(minY, nodeTop - padding);
-      maxY = Math.max(maxY, nodeBottom + padding);
-    });
-    
-    if (edgesSvg) {
-      const linePaths = edgesSvg.querySelectorAll('.line');
-      linePaths.forEach(line => {
-        const bbox = line.getBBox();
-        if (bbox.x !== undefined) {
-          minX = Math.min(minX, bbox.x - 20);
-          minY = Math.min(minY, bbox.y - 20);
-          maxX = Math.max(maxX, bbox.x + bbox.width + 20);
-          maxY = Math.max(maxY, bbox.y + bbox.height + 20);
-        }
-      });
-    }
-    
-    const safePadding = 60;
-    const cropX = minX - safePadding;
-    const cropY = minY - safePadding;
-    const cropWidth = (maxX - minX) + safePadding * 2;
-    const cropHeight = (maxY - minY) + safePadding * 2;
-    const bgColor = mapShell.style.background || '#FAFAFA';
-    
-    const canvas = await htmlToImage.toCanvas(container, {
-      pixelRatio: 3,
-      backgroundColor: bgColor,
-      quality: 1,
-      width: cropWidth,
-      height: cropHeight,
-      style: {
-        transform: `translate(${-cropX}px, ${-cropY}px)`,
-        transformOrigin: 'top left'
-      },
-      skipAutoScale: false,
-      cacheBust: true
-    });
-    
-    const { jsPDF } = window.jspdf;
-    const canvasWidth = canvas.width;
-    const canvasHeight = canvas.height;
-    const pdfWidth = 210;
-    let pdfHeight = (canvasHeight * pdfWidth) / canvasWidth;
-    const orientation = pdfHeight > 297 ? 'portrait' : 'landscape';
-    let finalPdfWidth, finalPdfHeight;
-    
-    if (orientation === 'portrait') {
-      finalPdfWidth = 210;
-      finalPdfHeight = Math.min(pdfHeight, 297);
-      if (pdfHeight > 297) {
-        const scale = 297 / pdfHeight;
-        finalPdfWidth = pdfWidth * scale;
-        finalPdfHeight = 297;
-      }
-    } else {
-      finalPdfWidth = 297;
-      finalPdfHeight = (canvasHeight * 297) / canvasWidth;
-      if (finalPdfHeight > 210) {
-        const scale = 210 / finalPdfHeight;
-        finalPdfWidth = 297 * scale;
-        finalPdfHeight = 210;
-      }
-    }
-    
-    const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: orientation });
-    const imgData = canvas.toDataURL('image/jpeg', 0.98);
-    pdf.addImage(imgData, 'JPEG', 0, 0, finalPdfWidth, finalPdfHeight);
-    pdf.save(`ankara_${getDateString()}.pdf`);
-    
-    setStatus("✅ PDF сохранён!");
-    
-  } catch (error) {
-    console.error('PDF ошибка:', error);
-    setStatus("❌ Ошибка PDF: " + error.message, true);
-  } finally {
-    originalShadows.forEach(({ node, shadow }) => { node.style.boxShadow = shadow; });
-    container.style.overflow = originalOverflow;
-    stage.style.position = originalPosition;
-    state.panX = originalPanX;
-    state.panY = originalPanY;
-    state.scale = originalScale;
-    updateTransform();
-    showUIElements();
+    setStatus("Ошибка экспорта: "+error.message,true);
+    alert("Не удалось экспортировать карту. "+error.message);
+  }finally{
+    if(canvas){canvas.width=1;canvas.height=1;}
     showLoading(false);
-    if (typeof render === 'function') render();
+    uniExportBusy=false;
   }
 }
+function exportPNG_Colored(){return uniExportRun();}
+function exportPNG_Transparent(){return uniExportRun({transparent:true});}
+function exportPNGHQ_Colored(){return uniExportRun({ratio:5});}
+function exportPNGHQ_Transparent(){return uniExportRun({transparent:true,ratio:5});}
+function exportPDF(){return uniExportRun({pdf:true});}
 
-async function loadExportLibraries() {
-  if (typeof htmlToImage === 'undefined') {
-    await new Promise(resolve => {
-      const script = document.createElement('script');
-      script.src = "https://unpkg.com/html-to-image@1.11.11/dist/html-to-image.js";
-      script.onload = resolve;
-      document.head.appendChild(script);
-    });
-  }
-  if (typeof window.jspdf === 'undefined') {
-    await new Promise(resolve => {
-      const script = document.createElement('script');
-      script.src = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
-      script.onload = resolve;
-      document.head.appendChild(script);
-    });
-  }
-}
-
-async function addExportButton() {
-  await loadExportLibraries();
+function addExportButton() {
   const oldBtn = document.getElementById('exportContainer');
   if (oldBtn) oldBtn.remove();
   const container = document.createElement('div');
@@ -4205,14 +3843,17 @@ async function addExportButton() {
 `;
   dropdown.querySelector('[data-type="png-hq-colored"]').onclick = () => {
   dropdown.style.display = 'none';
+  isOpen = false;
   exportPNGHQ_Colored();
 };
 dropdown.querySelector('[data-type="png-hq-transparent"]').onclick = () => {
   dropdown.style.display = 'none';
+  isOpen = false;
   exportPNGHQ_Transparent();
 };
 dropdown.querySelector('[data-type="pdf"]').onclick = () => {
   dropdown.style.display = 'none';
+  isOpen = false;
   exportPDF();
 };
   let isOpen = false;
