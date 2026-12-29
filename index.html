@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Уни-карты</title>
+  <title>UNI Maps — Export 2.0 Beta</title>
   <link rel="manifest" href="./manifest.webmanifest?v=3">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/uni-icon-180-v3.png">
   <link rel="apple-touch-icon" sizes="512x512" href="./icons/uni-icon-512-v3.png">
@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" sizes="512x512" href="./icons/uni-icon-512-v3.png">
   <meta name="theme-color" content="#f5f1eb">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="UNI Maps">
+  <meta name="apple-mobile-web-app-title" content="UNI Beta">
   <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
   <style>
     :root {
@@ -1093,7 +1093,7 @@ const stickerColorPalette = [
 ];
 
 function loadPalette() {
-  const saved = localStorage.getItem('ankara_palette');
+  const saved = localStorage.getItem('uni_beta_v2_ankara_palette');
   if (saved) {
     try {
       const parsed = JSON.parse(saved);
@@ -1105,7 +1105,7 @@ function loadPalette() {
 }
 
 function savePalette() {
-  localStorage.setItem('ankara_palette', JSON.stringify(userPalette));
+  localStorage.setItem('uni_beta_v2_ankara_palette', JSON.stringify(userPalette));
 }
 
 // ======================== СОХРАНЕНИЕ И ЗАГРУЗКА КАРТЫ ========================
@@ -1146,7 +1146,7 @@ function saveMapToLocalStorage() {
       });
     });
     
-    localStorage.setItem('uni_map_autosave', JSON.stringify(mapData));
+    localStorage.setItem('uni_beta_v2_uni_map_autosave', JSON.stringify(mapData));
     setStatus("💾 Карта автоматически сохранена");
   } catch(e) {
     console.error("Ошибка сохранения:", e);
@@ -1155,7 +1155,7 @@ function saveMapToLocalStorage() {
 
 // Загрузка карты из localStorage
 function loadMapFromLocalStorage() {
-  const saved = localStorage.getItem('uni_map_autosave');
+  const saved = localStorage.getItem('uni_beta_v2_uni_map_autosave');
   if (!saved) return false;
   
   try {
@@ -2291,9 +2291,9 @@ function applyHorizontalLayout() {
 }
 
 const uniLineSelect = document.getElementById("uniLineStyle");
-try { const saved = localStorage.getItem("uni_connection_style"); if ([...uniLineSelect.options].some(o => o.value === saved)) uniLineSelect.value = saved; } catch(e) {}
+try { const saved = localStorage.getItem("uni_beta_v2_uni_connection_style"); if ([...uniLineSelect.options].some(o => o.value === saved)) uniLineSelect.value = saved; } catch(e) {}
 uniLineSelect.addEventListener("change", () => {
-  try { localStorage.setItem("uni_connection_style", uniLineSelect.value); } catch(e) {}
+  try { localStorage.setItem("uni_beta_v2_uni_connection_style", uniLineSelect.value); } catch(e) {}
   renderLines();
 });
 function uniConnectionPath(x,y,X,Y,style) {
@@ -3291,13 +3291,13 @@ function closeIntro() {
   introModal.setAttribute("aria-hidden","true");
   document.body.classList.remove("uni-intro-open");
   document.getElementById("uniApp").inert=false;
-  try { localStorage.setItem("uni_intro_seen","1"); } catch(e) {}
+  try { localStorage.setItem("uni_beta_v2_uni_intro_seen","1"); } catch(e) {}
   const trigger=document.getElementById("openIntroBtn");
   if(trigger && getComputedStyle(trigger).visibility!=="hidden") trigger.focus({preventScroll:true});
 }
 function maybeOpenIntro() {
   let seen=false;
-  try {seen=localStorage.getItem("uni_intro_seen")==="1";} catch(e){}
+  try {seen=localStorage.getItem("uni_beta_v2_uni_intro_seen")==="1";} catch(e){}
   if(!seen)openIntro();
 }
 
@@ -4097,7 +4097,7 @@ if (createRootBtn) {
 //ШАБЛОНЫ ПРЕСЕТС ИЗ НИКИТЫ 
 
 // ========== ШАБЛОНЫ (PRESETS) ==========
-const STORAGE_KEY = 'almond_my_templates';
+const STORAGE_KEY = 'uni_beta_v2_almond_my_templates';
 
 // Встроенные шаблоны (данные)
 const builtInTemplates = {
@@ -4554,5 +4554,5 @@ addStickerButtonToUI();
   adapt();
   requestAnimationFrame(uniPositionChrome);
 })();
-</script></body>
+</script><div style="position:fixed;bottom:env(safe-area-inset-bottom,0px);left:50%;transform:translateX(-50%);z-index:99;pointer-events:none;background:#444;color:white;border-radius:8px;padding:3px 8px;font:11px system-ui">EXPORT 2.0 BETA</div></body>
 </html>
