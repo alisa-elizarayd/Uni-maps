@@ -3772,14 +3772,8 @@ function uniExportReady(blob,filename,limited) {
   const close=()=>{modal.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);};
   query("uniExportClose").onclick=close;
   download.onclick=()=>setStatus("Файл готов к скачиванию.");
-  if(uniExportAppleMobile() || navigator.standalone || matchMedia("(display-mode: standalone)").matches) {
-    document.body.appendChild(modal);
-    (canShare?share:download).focus();
-  } else {
-    document.body.appendChild(modal);
-    download.click();
-    close();
-  }
+  document.body.appendChild(modal);
+  (canShare?share:download).focus();
 }
 
 async function uniExportRun({transparent=false,ratio=3,pdf=false}={}) {
@@ -4536,6 +4530,9 @@ addStickerButtonToUI();
 <script src="./vendor/jspdf.umd.min.js"></script>
 <script src="./vendor/svg2pdf.umd.min.js"></script>
 <script src="./vendor/noto-sans.js"></script>
+<script src="./vendor/noto-sans-bold.js"></script>
+<script src="./vendor/noto-sans-italic.js"></script>
+<script src="./vendor/noto-sans-bolditalic.js"></script>
 <script src="./export-engine-v2.js"></script>
 <script>if (location.protocol !== "file:" && 'serviceWorker' in navigator) window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(console.error));</script>
 <script>
