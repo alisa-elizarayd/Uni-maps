@@ -137,13 +137,15 @@ function open(){
  function refresh(){const o=opts();for(const [sel,show] of [["[data-png]",o.format==="PNG"],["[data-custom]",o.format==="PNG"&&v("quality").value==="custom"],["[data-pdf]",o.format==="PDF"],["[data-paper]",o.format==="PDF"&&o.mode!=="digital"],["[data-multi]",o.format==="PDF"&&o.mode==="multi"]])modal.querySelectorAll(sel).forEach(n=>n.hidden=!show);v("collapsed").disabled=!["all","branch"].includes(o.scope);v("padding").disabled=o.scope==="view";}
  function describe(s,o){let msg=s.count+" elements · "+Math.ceil(s.bounds.w)+" × "+Math.ceil(s.bounds.h)+" map px";
  if(o.format==="PNG"){const z=pngSize(s,o),c=cap();msg+=" · "+z.w+" × "+z.h+" px · ~"+Math.ceil(z.w*z.h*4/1048576)+" MiB raw canvas";if(z.w>c.side||z.h>c.side||z.w*z.h>c.area)msg+=" · exceeds safe limit";}
- if(o.format==="PDF"){const p=pages(s,o);msg+=" · "+p.length+" page(s) · smallest text ~"+(s.minFont*p[0].k).toFixed(1)+" pt";if(s.minFont*p[0].k<8)msg+=" · warning: small print";}
+ if(o.format==="PDF"){const p=pages(s,o);msg+=" · "+p.length+" page(s) · smallest text ~"+(s.minFont*p[0].k).toFixed(1)+" pt";if(s.minFont*p[0].k<8)msg+=" · warning: small print";if(o.mode==="multi")msg+=" · preview: first page; tiles may split elements";}
  return msg;}
  function busy(b){q("[data-export]").disabled=b;q("[data-preview]").disabled=b;q("[data-cancel]").hidden=!b;modal.querySelectorAll("input,select").forEach(n=>n.disabled=b);if(!b)refresh();}
  async function run(exporting){if(controller)return;const o=opts(),rev=++revision;controller=new AbortController();const signal=controller.signal;busy(true);info.textContent="Preparing map…";
  try{if(!Number.isFinite(o.ratio)||o.ratio<=0||o.ratio>8||o.margin<0||o.margin>50||o.overlap<0||o.overlap>30)throw Error("Invalid export settings.");
  const s=await scene(o,signal);check(signal);if(rev!==revision)return;
- const svg=svgFor(s,o);svg.style.width="100%";svg.style.height="100%";preview.replaceChildren(svg);info.textContent=describe(s,o);
+ let svg=svgFor(s,o);
+ if(o.format==="PDF"&&o.mode!=="digital"){const p=pages(s,o)[0],page=el("svg",{viewBox:"0 0 "+p.w+" "+p.h});page.append(el("rect",{width:p.w,height:p.h,fill:"white",stroke:"#aaa"}));const inner=svgFor(s,o,p.b);inner.setAttribute("x",p.x);inner.setAttribute("y",p.y);inner.setAttribute("width",p.b.w*p.k);inner.setAttribute("height",p.b.h*p.k);page.append(inner);svg=page;}
+ svg.style.width="100%";svg.style.height="100%";preview.replaceChildren(svg);info.textContent=describe(s,o);
  if(exporting){await pause();const blob=o.format==="SVG"?new Blob([xml(svgFor(s,o))],{type:"image/svg+xml;charset=utf-8"}):o.format==="PNG"?await png(s,o,signal):await pdf(s,o,signal,t=>info.textContent=t);check(signal);info.textContent="File ready · "+(blob.size/1024).toFixed(0)+" KB";uniExportReady(blob,"uni-map-"+getDateString()+"."+o.format.toLowerCase(),false);}
  }catch(e){info.textContent=e.name==="AbortError"?"Cancelled":e.message;console.error(e);}finally{controller=null;busy(false);}}
  modal.addEventListener("change",()=>{refresh();preview.replaceChildren();info.textContent="Preview to calculate output size.";});
