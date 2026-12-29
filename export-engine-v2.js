@@ -117,8 +117,7 @@ async function pdf(s,o,signal,progress){
  const pp=pages(s,o),J=window.jspdf?.jsPDF;if(!J||!window.UNI_EXPORT_FONT)throw Error("PDF dependencies unavailable.");
  const p0=pp[0],doc=new J({unit:"pt",format:[p0.w,p0.h],orientation:p0.w>p0.h?"landscape":"portrait",compress:true,putOnlyUsedFonts:true});
  if(typeof doc.svg!=="function")throw Error("Vector PDF renderer unavailable.");
- doc.addFileToVFS("NotoSans.ttf",window.UNI_EXPORT_FONT);
- for(const style of ["normal","bold","italic","bolditalic"])doc.addFont("NotoSans.ttf","NotoSans",style);
+ for(const [style,data] of Object.entries({normal:window.UNI_EXPORT_FONT,bold:window.UNI_EXPORT_FONT_BOLD,italic:window.UNI_EXPORT_FONT_ITALIC,bolditalic:window.UNI_EXPORT_FONT_BOLDITALIC})){if(!data)throw Error("Missing PDF font: "+style);const name="NotoSans-"+style+".ttf";doc.addFileToVFS(name,data);doc.addFont(name,"NotoSans",style);}
  for(let i=0;i<pp.length;i++){
   check(signal);const p=pp[i];if(i)doc.addPage([p.w,p.h],p.w>p.h?"landscape":"portrait");
   const svg=svgFor(s,o,p.b,true);svg.style.cssText="position:fixed;left:-100000px;top:0;pointer-events:none";document.body.append(svg);
