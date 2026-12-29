@@ -7,11 +7,11 @@ const pause=()=>new Promise(r=>setTimeout(r,0));
 const check=s=>{if(s?.aborted)throw new DOMException("Export cancelled","AbortError");};
 const pad={none:0,compact:12,normal:32,spacious:64};
 const cap=()=>uniExportAppleMobile()?{side:4096,area:10000000}:{side:8192,area:24000000};
-function scopeIds(o){
- const ids=o.scope==="visible"||o.scope==="view"?new Set(uniVisible()):o.scope==="branch"?uniTreeIds(state.nodes,state.primarySelectedId,!o.collapsed):o.collapsed?new Set(state.nodes.keys()):uniVisibility(state.nodes,state.rootId,null,"all",new Set());
- if(o.scope==="branch"&&!state.nodes.has(state.primarySelectedId))throw Error("Select a branch first.");
- if(o.notes&&(o.scope==="branch"||o.scope==="all"))for(const n of state.nodes.values())if(n.isSticker&&ids.has(n.noteAnchorId))ids.add(n.id);
- for(const id of ids){const n=state.nodes.get(id);if(!n||(!o.notes&&(n.isSticker||n.isPlainText)))ids.delete(id);}
+function scopeIds(o,model=state){
+ const ids=o.scope==="visible"||o.scope==="view"?uniVisibility(model.nodes,model.rootId,model.focusId,model.noteMode,model.selectedIds):o.scope==="branch"?uniTreeIds(model.nodes,model.primarySelectedId,!o.collapsed):o.collapsed?new Set(model.nodes.keys()):uniVisibility(model.nodes,model.rootId,null,"all",new Set());
+ if(o.scope==="branch"&&!model.nodes.has(model.primarySelectedId))throw Error("Select a branch first.");
+ if(o.notes&&(o.scope==="branch"||o.scope==="all"))for(const n of model.nodes.values())if(n.isSticker&&ids.has(n.noteAnchorId))ids.add(n.id);
+ for(const id of ids){const n=model.nodes.get(id);if(!n||(!o.notes&&(n.isSticker||n.isPlainText)))ids.delete(id);}
  return ids;
 }
 function rounded(x,y,w,h,r){
@@ -37,11 +37,11 @@ function textRuns(label,origin,group,include){
   flush();
  }
 }
-async function scene(o,signal){
- const ids=scopeIds(o),nodes=Array.from(state.nodes.values()).filter(n=>ids.has(n.id)).map(n=>({...n}));
+async function scene(o,signal,model=state){
+ const ids=scopeIds(o,model),nodes=Array.from(model.nodes.values()).filter(n=>ids.has(n.id)).map(n=>({...n}));
  if(!nodes.length)throw Error("No elements in this scope.");
  const lineStyle=uniLineSelect.value,background=getComputedStyle(mapShell).backgroundColor;
- const view={x:-state.panX/state.scale,y:-state.panY/state.scale,w:mapShell.clientWidth/state.scale,h:mapShell.clientHeight/state.scale};
+ const view={x:-model.panX/model.scale,y:-model.panY/model.scale,w:mapShell.clientWidth/model.scale,h:mapShell.clientHeight/model.scale};
  const host=document.createElement("div");host.style.cssText="position:fixed;left:-100000px;top:0;width:1px;height:1px;visibility:hidden;pointer-events:none;";
  host.setAttribute("aria-hidden","true");document.body.append(host);
  const group=el("g"),edges=el("g"),shapes=el("g");group.append(edges,shapes);
