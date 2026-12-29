@@ -3817,51 +3817,13 @@ function exportPNGHQ_Transparent(){return uniExportRun({transparent:true,ratio:5
 function exportPDF(){return uniExportRun({pdf:true});}
 
 function addExportButton() {
-  const oldBtn = document.getElementById('exportContainer');
-  if (oldBtn) oldBtn.remove();
-  const container = document.createElement('div');
-  container.id = 'exportContainer';
-  container.style.cssText = 'position:fixed;top:20px;right:20px;z-index:100;background:#404040;border-radius:40px;box-shadow:0 4px 12px rgba(0,0,0,0.15);';
-  const btn = document.createElement('button');
-  btn.innerHTML = '💻➡️ Экспорт';
-  btn.style.cssText = 'background:transparent;border:none;padding:12px 20px;color:white;font-size:15px;font-weight:600;cursor:pointer;';
-  const dropdown = document.createElement('div');
-  dropdown.style.cssText = 'position:absolute;top:100%;right:0;margin-top:8px;background:white;border-radius:16px;box-shadow:0 8px 25px rgba(0,0,0,0.15);min-width:220px;display:none;z-index:101;';
-
-  dropdown.innerHTML = `
-  <div style="padding:8px 0;">
-    <div class="export-item" data-type="png-hq-colored" style="padding:12px 16px;cursor:pointer;color:#262626;">
-      <span>🎨</span> PNG HQ (цветной фон)
-    </div>
-    <div class="export-item" data-type="png-hq-transparent" style="padding:12px 16px;cursor:pointer;color:#262626;">
-      <span>🔲</span> PNG HQ (прозрачный фон)
-    </div>
-    <div class="export-item" data-type="pdf" style="padding:12px 16px;cursor:pointer;color:#262626;">
-      <span>📄</span> PDF (с фоном)
-    </div>
-  </div>
-`;
-  dropdown.querySelector('[data-type="png-hq-colored"]').onclick = () => {
-  dropdown.style.display = 'none';
-  isOpen = false;
-  exportPNGHQ_Colored();
-};
-dropdown.querySelector('[data-type="png-hq-transparent"]').onclick = () => {
-  dropdown.style.display = 'none';
-  isOpen = false;
-  exportPNGHQ_Transparent();
-};
-dropdown.querySelector('[data-type="pdf"]').onclick = () => {
-  dropdown.style.display = 'none';
-  isOpen = false;
-  exportPDF();
-};
-  let isOpen = false;
-  btn.onclick = (e) => { e.stopPropagation(); isOpen = !isOpen; dropdown.style.display = isOpen ? 'block' : 'none'; };
-  document.addEventListener('click', (e) => { if (!container.contains(e.target)) { dropdown.style.display = 'none'; isOpen = false; } });
-  container.appendChild(btn);
-  container.appendChild(dropdown);
-  document.body.appendChild(container);
+  document.getElementById("exportContainer")?.remove();
+  const container=document.createElement("div");container.id="exportContainer";
+  container.style.cssText="position:fixed;top:20px;right:20px;z-index:100;background:#404040;border-radius:40px;box-shadow:0 4px 12px #0002";
+  const btn=document.createElement("button");btn.textContent="↗ Export";
+  btn.style.cssText="background:transparent;border:none;padding:12px 20px;color:white;font-size:15px;font-weight:600;cursor:pointer";
+  btn.onclick=()=>window.UniExportV2?window.UniExportV2.open():alert("Export engine unavailable. Reload the app.");
+  container.append(btn);document.body.append(container);
 }
 
 // ========== ИНИЦИАЛИЗАЦИЯ ==========
@@ -4571,7 +4533,11 @@ initTemplates();
 addStickerButtonToUI();
 
 </script>
-<script>if ('serviceWorker' in navigator) window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(console.error));</script>
+<script src="./vendor/jspdf.umd.min.js"></script>
+<script src="./vendor/svg2pdf.umd.min.js"></script>
+<script src="./vendor/noto-sans.js"></script>
+<script src="./export-engine-v2.js"></script>
+<script>if (location.protocol !== "file:" && 'serviceWorker' in navigator) window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(console.error));</script>
 <script>
 (()=>{
   const panel=document.getElementById("uniEditorPanel"),btn=document.getElementById("uniPanelToggle"),app=document.getElementById("uniApp"),backdrop=document.getElementById("uniDrawerBackdrop"),mobile=matchMedia("(max-width:700px)");
