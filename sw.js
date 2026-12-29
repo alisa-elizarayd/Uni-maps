@@ -1,5 +1,5 @@
-const CACHE='uni-maps-pwa-v10';
-const LOCAL=['./','./index.html','./manifest.webmanifest','./icon.svg','./uni-touch-v2.png','./manifest.webmanifest?v=3','./icons/uni-icon-32-v3.png','./icons/uni-icon-192-v3.png','./icons/uni-icon-512-v3.png','./icons/uni-icon-1024-v3.png','./icons/uni-icon-180-v3.png'];
+const CACHE='uni-maps-pwa-v11';
+const LOCAL=['./export-engine-v2.js','./vendor/jspdf.umd.min.js','./vendor/svg2pdf.umd.min.js','./vendor/noto-sans.js','./','./index.html','./manifest.webmanifest','./icon.svg','./uni-touch-v2.png','./manifest.webmanifest?v=3','./icons/uni-icon-32-v3.png','./icons/uni-icon-192-v3.png','./icons/uni-icon-512-v3.png','./icons/uni-icon-1024-v3.png','./icons/uni-icon-180-v3.png'];
 const EXTERNAL=['https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(LOCAL);await Promise.allSettled(EXTERNAL.map(async url=>{const r=await fetch(url,{mode:'no-cors'});if(!r.ok&&r.type!=='opaque')throw Error(url);await c.put(url,r);}));await self.skipWaiting();})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('uni-maps-pwa-')&&k!==CACHE)await caches.delete(k);await self.clients.claim();})()));
