@@ -1,7 +1,7 @@
 {
-  "name": "UNI Maps",
-  "short_name": "UNI Maps",
-  "id": "./",
+  "name": "UNI Maps — Export 2.0 Beta",
+  "short_name": "UNI Beta",
+  "id": "./?beta=export2",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
