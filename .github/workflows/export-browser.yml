@@ -2,6 +2,9 @@ name: Export browser verification
 on:
   push:
     branches: [feature/export-engine-v2]
+concurrency:
+  group: uni-export-browser-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -17,6 +20,20 @@ jobs:
       - run: npx playwright install --with-deps chromium webkit
       - run: python3 -m http.server 8765 > /tmp/uni-http.log 2>&1 &
       - run: node tests/export-browser.cjs
+      - name: Verify actual PDF text and rasterize a sample at 4x
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y poppler-utils
+          for engine in chromium webkit; do
+            file="test-results/$engine-fixture-8-grid.pdf"
+            pdftotext -layout "$file" "test-results/$engine-extracted.txt"
+            grep -q 'Узел' "test-results/$engine-extracted.txt"
+            grep -q 'English' "test-results/$engine-extracted.txt"
+            grep -q 'ə' "test-results/$engine-extracted.txt"
+            pdfimages -list "$file" > "test-results/$engine-images.txt"
+            test "$(wc -l < "test-results/$engine-images.txt")" -eq 2
+            pdftoppm -f 1 -l 1 -r 288 -png "$file" "test-results/$engine-zoom400"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
