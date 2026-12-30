@@ -15,7 +15,7 @@ const assert=require('node:assert/strict');
    await page.locator('#run').click({timeout:90000});
    await page.waitForFunction(()=>document.querySelector('#run').disabled===false,{},{timeout:420000});
    const app=page.frameLocator('#app');
-   await app.locator('#sourceInput').fill('@MAIN| Regression root\\n@1| Regression branch');
+   await app.locator('#sourceInput').fill('@MAIN| Regression root\n@1| Regression branch');
    await app.locator('#buildStructured').evaluate(el=>el.click());
    await page.waitForFunction(()=>(document.querySelector('#app')?.contentWindow?.document?.querySelectorAll('.node').length||0)>=2,{},{timeout:90000});
    const initialNodes=await app.locator('.node').count();
