@@ -15,7 +15,7 @@ const assert=require('node:assert/strict');
    await page.locator('#run').click({timeout:90000});
    await page.waitForFunction(()=>document.querySelector('#run').disabled===false,{},{timeout:420000});
    const app=page.frameLocator('#app');
-   await page.waitForFunction(()=>document.querySelector('#app')?.contentWindow?.state?.nodes?.size>0,{},{timeout:90000});
+   await page.waitForFunction(()=>Number(document.querySelector('#app')?.contentWindow?.eval('state.nodes.size'))>0,{},{timeout:90000});
    const initialNodes=await app.locator('.node').count();
    await app.locator('#uniPanelToggle').evaluate(el=>el.click());
    assert.equal(await app.locator('#uniEditorPanel').evaluate(el=>el.hidden),true,'panel should hide');
