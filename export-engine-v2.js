@@ -98,6 +98,9 @@ function placeSnapshot(nodes,byId,model,o,grew){
   placed.splice(at<0?placed.length:at,0,box);
  }
 }
+function intersects(a,b){
+ return a.x<=b.x+b.w&&a.x+a.w>=b.x&&a.y<=b.y+b.h&&a.y+a.h>=b.y;
+}
 async function scene(o,signal,model=state){
  const ids=scopeIds(o,model),nodes=Array.from(model.nodes.values()).filter(n=>ids.has(n.id)).map(n=>({...n}));
  if(!nodes.length)throw Error("Здесь нет элементов. Выберите другую область карты.");
@@ -109,7 +112,7 @@ async function scene(o,signal,model=state){
  const group=el("g"),edges=el("g"),shapes=el("g");group.append(edges,shapes);
  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
  const include=(x,y,w,h)=>{if(![x,y,w,h].every(Number.isFinite))throw Error("Проверьте координаты узлов карты.");x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x+w);y1=Math.max(y1,y+h);};
- const boxes=[],byId=new Map(nodes.map(n=>[n.id,n]));
+ const edgeBoxes=[],boxes=[],byId=new Map(nodes.map(n=>[n.id,n]));
  const canvas=document.createElement("canvas");
  canvas.width=canvas.height=1;
  const ctx=canvas.getContext("2d");
@@ -127,37 +130,52 @@ async function scene(o,signal,model=state){
  for(const n of nodes){
   const p=byId.get(n.isSticker?n.noteAnchorId:n.parentId);
   if(!p||n.isPlainText||p.isPlainText)continue;
+  const box={x:Math.min(p.x,n.x)-2,y:Math.min(p.y,n.y)-2,w:Math.abs(p.x-n.x)+4,h:Math.abs(p.y-n.y)+4};
+  if(o.scope==="view"&&!intersects(box,view))continue;
+  edgeBoxes.push(box);
   const d=n.isSticker?"M "+p.x+" "+p.y+" L "+n.x+" "+n.y:uniConnectionPath(p.x,p.y,n.x,n.y,lineStyle);
   edges.append(el("path",{d,fill:"none",stroke:n.isSticker?"#888":"#737373","stroke-width":n.isSticker?1.5:2,"stroke-dasharray":n.isSticker?"3 5":lineStyle==="original"?"4 4":lineStyle==="dotted"?"1 7":"none","stroke-linecap":lineStyle==="dotted"||n.isSticker?"round":"butt","stroke-linejoin":"round"}));
-  include(Math.min(p.x,n.x)-2,Math.min(p.y,n.y)-2,Math.abs(p.x-n.x)+4,Math.abs(p.y-n.y)+4);
+  include(box.x,box.y,box.w,box.h);
  }
  for(let i=0;i<nodes.length;i++){
   check(signal);
   const n=nodes[i],node=copies[i],label=node.firstElementChild,s=getComputedStyle(node);
   const w=n.width,h=n.height,x=n.x-w/2,y=n.y-h/2,origin={left:measured[i].left-x,top:measured[i].top-y};
+  if(o.scope==="view"&&!intersects({x,y,w,h},view))continue;
+  const unit=el("g");shapes.append(unit);
   boxes.push({x,y,w,h});include(x-1,y-1,w+2,h+2);
   if(!n.isPlainText){
    const radii=[s.borderTopLeftRadius,s.borderTopRightRadius,s.borderBottomRightRadius,s.borderBottomLeftRadius].map(v=>parseFloat(v)||0);
    const d=rounded(x,y,w,h,radii);
    // Vector approximation of the editor shadow; no bitmap/filter dependency.
-   shapes.append(el("path",{d,transform:"translate(0 4)",fill:"#000","fill-opacity":".07"}));include(x,y,w,h+4);
-   shapes.append(el("path",{d,fill:s.backgroundColor,stroke:s.borderTopColor,"stroke-width":parseFloat(s.borderTopWidth)||1}));
-   if(n.isSticker){const f=Math.min(25,w/3,h/3);shapes.append(el("path",{d:"M "+(x+w-f)+" "+(y+h-2)+" L "+(x+w-2)+" "+(y+h-f)+" L "+(x+w-2)+" "+(y+h-2)+" Z",fill:"#000","fill-opacity":".08"}));}
+   unit.append(el("path",{d,transform:"translate(0 4)",fill:"#000","fill-opacity":".07"}));include(x,y,w,h+4);
+   unit.append(el("path",{d,fill:s.backgroundColor,stroke:s.borderTopColor,"stroke-width":parseFloat(s.borderTopWidth)||1}));
+   if(n.isSticker){const f=Math.min(25,w/3,h/3);unit.append(el("path",{d:"M "+(x+w-f)+" "+(y+h-2)+" L "+(x+w-2)+" "+(y+h-f)+" L "+(x+w-2)+" "+(y+h-2)+" Z",fill:"#000","fill-opacity":".08"}));}
   }
-  textRuns(label,origin,shapes,include,ctx);
+  textRuns(label,origin,unit,include,ctx);
   if(i%20===19)await pause();
  }
  }finally{host.remove();}
+ if(!boxes.length)throw Error("В этой области нет узлов. Выберите всю карту или переместите карту на экране.");
  if(o.scope==="view"){x0=view.x;y0=view.y;x1=x0+view.w;y1=y0+view.h;}
  const p=o.scope==="view"?0:pad[o.padding];
  const bounds={x:x0-p,y:y0-p,w:Math.max(1,x1-x0+2*p),h:Math.max(1,y1-y0+2*p)};
- return {group,bounds,boxes,background,count:nodes.length,minFont:Math.min(...nodes.map(n=>n.fontSize||14))};
+ return {group,bounds,boxes,edgeBoxes,background,count:boxes.length,minFont:Math.min(...nodes.map(n=>n.fontSize||14))};
 }
 function svgFor(s,o,b=s.bounds,pdf=false){
  const svg=el("svg",{xmlns:NS,width:b.w,height:b.h,viewBox:[b.x,b.y,b.w,b.h].join(" "),overflow:"hidden"});
  if(o.bg!=="transparent")svg.append(el("rect",{x:b.x,y:b.y,width:b.w,height:b.h,fill:o.bg==="white"?"#fff":s.background}));
  if(o.grid){const defs=el("defs"),pattern=el("pattern",{id:"uniGrid",width:32,height:32,patternUnits:"userSpaceOnUse"});pattern.append(el("circle",{cx:6.4,cy:9.6,r:1,fill:"#000","fill-opacity":".05"}));defs.append(pattern);svg.append(defs,el("rect",{x:b.x,y:b.y,width:b.w,height:b.h,fill:"url(#uniGrid)"}));}
- const g=s.group.cloneNode(true);
+ // Limit each printed tile to its intersecting geometry.
+ const g=b===s.bounds?s.group.cloneNode(true):el("g");
+ if(b!==s.bounds){
+  for(const [index,list] of [s.edgeBoxes,s.boxes].entries()){
+   const layer=el("g"),items=s.group.children[index].children;
+   const bleed={x:b.x-5,y:b.y-5,w:b.w+10,h:b.h+10};
+   list.forEach((rect,i)=>{if(intersects(rect,bleed))layer.append(items[i].cloneNode(true));});
+   g.append(layer);
+  }
+ }
  if(pdf)g.querySelectorAll("text").forEach(t=>t.remove());
  svg.append(g);return svg;
 }
@@ -338,7 +356,7 @@ function open(){
     const snapshot=await scene(o,job.signal);check(job.signal);cached={key,snapshot};
    }
    const s=cached.snapshot;
-   let svg,summary="Элементов "+s.count+" · ";
+   let svg,summary=s.count+" "+(s.count%100>=11&&s.count%100<=14?"элементов":s.count%10===1?"элемент":[2,3,4].includes(s.count%10)?"элемента":"элементов")+" · ";
    if(o.format==="PDF"){
     const pp=pages(s,o),p=pp[0],pt=s.minFont*p.k;
     summary+=pp.length+" стр. · текст от "+pt.toFixed(1)+" pt";

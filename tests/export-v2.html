@@ -31,6 +31,10 @@ run.onclick=async()=>{run.disabled=true;log.textContent="";urls.forEach(URL.revo
  const before=JSON.stringify([...m.nodes]),full=await e.scene(opts,signal,m);
  assert(new Set(full.boxes.map(b=>b.x+","+b.y)).size===8,"expanded layout");
  assert(before===JSON.stringify([...m.nodes]),"snapshot mutated map");
+ const cropped=fixture(8);
+ cropped.nodes.get("7").text="OFFSCREEN";cropped.nodes.get("7").x=10000;
+ const area=await e.scene({...opts,scope:"view"},signal,{...cropped,panX:700,panY:500});
+ assert(area.count>0 && area.count<8 && !area.group.textContent.includes("OFFSCREEN"),"viewport content");
  const print={...opts,mode:"print",paper:"A4",grid:true};
  const multi={...opts,mode:"multi",paper:"A4"};
  const sample=await e.scene(opts,signal,fixture(8));

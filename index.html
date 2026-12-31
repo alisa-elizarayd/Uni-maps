@@ -14,7 +14,7 @@
   <meta name="theme-color" content="#f5f1eb">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="UNI Maps">
-  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <link rel="stylesheet" href="./vendor/uni.css">
   <style>
     :root {
       --neutral-50: #FAFAFA;
@@ -771,7 +771,8 @@ body.uni-exporting .zoom-controls,body.uni-intro-open .zoom-controls{visibility:
   #uniPanelToggle{touch-action:manipulation}
 }
 
-</style>  <link rel="stylesheet" href="./export.css">
+</style>
+  <link rel="stylesheet" href="./export.css">
 </head>
 <body>
 <div id="uniApp" class="h-full w-full flex">
@@ -3751,10 +3752,10 @@ function uniExportReady(blob,filename,limited) {
   modal.setAttribute("aria-modal","true");
   modal.setAttribute("aria-label","Файл готов");
   modal.style.cssText="position:fixed;inset:0;z-index:1100;display:grid;place-items:center;background:rgba(0,0,0,.45);padding:16px;";
-  modal.innerHTML='<div style="background:white;color:#262626;width:min(100%,360px);padding:22px;border-radius:22px;display:grid;gap:12px;box-shadow:0 12px 40px #0003;"><strong style="font-size:20px">Файл готов</strong><p id="uniExportInfo" style="font-size:14px;overflow-wrap:anywhere;margin:0"></p><button id="uniExportShare" type="button" style="min-height:48px;background:#404040;color:white;border:0;border-radius:12px;font-weight:600">Сохранить / Поделиться</button><a id="uniExportDownload" style="display:block;text-align:center;padding:12px;border:1px solid #bbb;border-radius:12px;color:#262626" >Скачать файл</a><a id="uniExportPreview" target="_blank" rel="noopener" style="text-align:center;padding:8px;color:#444;text-decoration:underline">Открыть файл</a><button type="button" id="uniExportClose" style="min-height:42px;border:0;border-radius:12px;background:#eee;color:#262626">Закрыть</button></div>';
+  modal.innerHTML='<div style="background:white;color:#262626;width:min(100%,360px);padding:22px;border-radius:22px;display:grid;gap:12px;box-shadow:0 12px 40px #0003;"><strong style="font-size:20px">Файл готов</strong><p id="uniExportInfo" style="font-size:14px;overflow-wrap:anywhere;margin:0"></p><button id="uniExportShare" type="button" style="min-height:48px;background:#254c39;color:white;border:0;border-radius:12px;font-weight:600">Сохранить / Поделиться</button><a id="uniExportDownload" style="display:block;text-align:center;padding:12px;border:1px solid #bbb;border-radius:12px;color:#262626" >Скачать файл</a><a id="uniExportPreview" target="_blank" rel="noopener" style="text-align:center;padding:8px;color:#444;text-decoration:underline">Открыть файл</a><button type="button" id="uniExportClose" style="min-height:42px;border:0;border-radius:12px;background:#eee;color:#262626">Закрыть</button></div>';
   const query=id=>modal.querySelector("#"+id);
   const info=query("uniExportInfo");
-  info.textContent=filename+" · "+(blob.size/1024/1024).toFixed(2)+" МБ"+(limited?" · Размер адаптирован к памяти устройства.":"");
+  info.textContent=filename+" · "+(blob.size<1048576?Math.ceil(blob.size/1024)+" КБ":(blob.size/1048576).toFixed(1)+" МБ")+(limited?" · Размер адаптирован к памяти устройства.":"");
   const download=query("uniExportDownload");
   download.href=url; download.download=filename;
   query("uniExportPreview").href=url;
