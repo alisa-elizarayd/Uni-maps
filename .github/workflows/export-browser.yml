@@ -1,0 +1,63 @@
+name: Export browser verification
+on:
+  push:
+    branches: [feature/export-engine-v2]
+concurrency:
+  group: uni-export-browser-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/*.test.cjs
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium webkit
+      - run: python3 -m http.server 8765 > /tmp/uni-http.log 2>&1 &
+      - run: node tests/export-browser.cjs
+      - name: Verify actual PDF text and rasterize a sample at 4x
+        if: always()
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y poppler-utils
+          for engine in chromium webkit; do
+            for file in test-results/"$engine"-*.pdf; do
+              pdfimages -list "$file" > "${file%.pdf}-images.txt"
+              test "$(wc -l < "${file%.pdf}-images.txt")" -eq 2
+              pdftotext -layout "$file" "${file%.pdf}-text.txt"
+              grep -q 'English' "${file%.pdf}-text.txt"
+              grep -q 'ə ʃ ʒ ɪ' "${file%.pdf}-text.txt"
+              grep -Eq 'Узел|Фонетика' "${file%.pdf}-text.txt"
+              echo "PASS $file Cyrillic, IPA, zero raster images"
+            done
+            grep -q 'Конец' "test-results/$engine-editor-text.txt"
+            pdftoppm -f 1 -l 1 -r 288 -png "test-results/$engine-fixture-8-grid.pdf" "test-results/$engine-zoom400"
+            pdftoppm -f 1 -l 1 -r 288 -png "test-results/$engine-editor.pdf" "test-results/$engine-map400"
+          done
+      - name: Summarize browser verification
+        if: success()
+        run: |
+          {
+            echo "## UNI Maps • Export 2.0"
+            echo "Verified commit $GITHUB_SHA"
+            echo ""
+            echo "| Browser | Actual PDF files | SVG | Cyrillic and IPA | PDF bitmap images |"
+            echo "| --- | ---: | ---: | --- | ---: |"
+            for engine in chromium webkit; do
+              echo "| $engine | $(ls test-results/$engine-*.pdf | wc -l) | $(ls test-results/$engine-*.svg | wc -l) | Passed | 0 |"
+            done
+            echo ""
+            echo "400% renders at 288 dpi and real downloads are included in export-browser-results."
+            echo "Phone and tablet tests use browser emulation. The share sheet is mocked. No physical iOS testing."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: export-browser-results
+          path: test-results/

@@ -1,0 +1,57 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>UNI Export 2.0 smoke tests</title><style>body{font:16px system-ui;margin:20px}button,a{padding:10px}iframe{position:absolute;left:-10000px;width:900px;height:700px}pre{white-space:pre-wrap}</style><h1>Export 2.0 smoke tests</h1><p>Run on a separate local test origin, never production. Fixtures are passed directly to the engine, not saved to the editor.</p><button id="run" disabled>Run fixtures</button><pre id="log"></pre><div id="files"></div><iframe id="app" src="../index.html"></iframe><script>
+const app=document.querySelector("#app"),run=document.querySelector("#run"),log=document.querySelector("#log"),files=document.querySelector("#files");let urls=[];
+app.onload=()=>{run.disabled=!app.contentWindow.UniExportV2;};
+const opts={format:"PDF",scope:"all",collapsed:true,notes:true,grid:false,bg:"white",padding:"compact",mode:"digital",paper:"A4",orientation:"auto",margin:10,overlap:5,ratio:1};
+function fixture(count,shape="grid"){
+ const nodes=new Map();
+ for(let i=0;i<count;i++){const id=String(i),parent=i?String(Math.floor((i-1)/3)):null,sticker=i>0&&i%7===0;
+ const x=shape==="vertical"?0:shape==="horizontal"?i*190:(i%15)*190-600,y=shape==="vertical"?i*100:shape==="horizontal"?0:Math.floor(i/15)*130-400;
+ nodes.set(id,{id,parentId:parent,children:[],x,y,width:170,height:sticker?125:70,shape:["rect","rounded","ankara"][i%3],color:sticker?"#fff0a0":"#dedede",isSticker:sticker,noteAnchorId:sticker?parent:null,fontSize:14,collapsed:i===1,text:sticker?"<b>Заметка</b>\nEnglish /ə ʃ ʒ ɪ/\n"+"Long note text. ".repeat(12):"Узел "+i+" · English · ñ ü"});
+ if(parent)nodes.get(parent).children.push(id);
+ }
+ return {nodes,rootId:"0",focusId:null,noteMode:"all",selectedIds:new Set(["1"]),primarySelectedId:"1",panX:0,panY:0,scale:1};
+}
+function assert(v,m){if(!v)throw Error(m);}
+function download(blob,name){const url=URL.createObjectURL(blob);urls.push(url);const a=document.createElement("a");a.href=url;a.download=name;a.textContent=name;files.append(a);}
+run.onclick=async()=>{run.disabled=true;log.textContent="";urls.forEach(URL.revokeObjectURL);urls=[];files.replaceChildren();const e=app.contentWindow.UniExportV2,signal=new AbortController().signal;
+ try{
+ for(const [count,shape] of [[8,"grid"],[50,"grid"],[250,"grid"],[550,"grid"],[50,"vertical"],[50,"horizontal"]]){
+ const m=fixture(count,shape),s=await e.scene(opts,signal,m);assert(s.count===count,"count");const moved=await e.scene(opts,signal,{...m,panX:900,panY:-700,scale:2.5});assert(JSON.stringify(s.bounds)===JSON.stringify(moved.bounds),"camera invariance");
+ for(const [i,a] of s.boxes.entries())for(const b of s.boxes.slice(i+1)){
+  assert(a.x+a.w<=b.x||b.x+b.w<=a.x||a.y+a.h<=b.y||b.y+b.h<=a.y,"overlap "+i+" / "+shape);
+ }
+ const svg=e.svgFor(s,opts);assert(svg.querySelector("text"),"SVG text");assert(svg.querySelector("path"),"SVG paths");const visible=await e.scene({...opts,scope:"visible"},signal,m);assert(visible.count<count,"collapse");const branch=await e.scene({...opts,scope:"branch"},signal,m);assert(branch.count<count,"branch");
+ const blob=await e.pdf(s,opts,signal,()=>{});const bytes=await blob.text();assert(bytes.startsWith("%PDF"),"PDF header");assert(bytes.includes("/ToUnicode"),"Unicode mapping");assert(!bytes.includes("/Subtype /Image"),"unexpected raster image");
+ download(blob,"fixture-"+count+"-"+shape+".pdf");download(new Blob([new XMLSerializer().serializeToString(svg)],{type:"image/svg+xml"}),"fixture-"+count+"-"+shape+".svg");
+ if(count===8){const png=await e.png(s,opts,signal);const b=new Uint8Array(await png.arrayBuffer());assert(b[0]===137&&b[1]===80,"PNG signature");const dv=new DataView(b.buffer),size=e.pngSize(s,opts);assert(dv.getUint32(16)===size.w&&dv.getUint32(20)===size.h,"PNG dimensions");download(png,"fixture-8.png");const hi={...opts,ratio:4},png4=await e.png(s,hi,signal),b4=new Uint8Array(await png4.arrayBuffer()),size4=e.pngSize(s,hi),dv4=new DataView(b4.buffer);assert(dv4.getUint32(16)===size4.w&&dv4.getUint32(20)===size4.h,"4x PNG dimensions");download(png4,"fixture-8-4x.png");let pngRejected=false;try{await e.png({...s,bounds:{...s.bounds,w:3000,h:3000}},{...opts,ratio:4},signal);}catch(err){pngRejected=/Лимит стороны/.test(err.message);}assert(pngRejected,"oversize PNG guard");let pdfRejected=false;try{e.pages({...s,bounds:{...s.bounds,w:20000,h:100}},{...opts,mode:"digital"});}catch(err){pdfRejected=/200 дюймов/.test(err.message);}assert(pdfRejected,"oversize PDF guard");const repeat=await e.pdf(s,opts,signal,()=>{});assert(repeat.size>0,"repeat");}
+ log.textContent+="PASS "+count+" "+shape+" · "+blob.size+" PDF bytes\n";
+ }
+  const m=fixture(8);m.layoutMode="tree";
+ for(const n of m.nodes.values())n.x=n.y=0;
+ const before=JSON.stringify([...m.nodes]),full=await e.scene(opts,signal,m);
+ assert(new Set(full.boxes.map(b=>b.x+","+b.y)).size===8,"expanded layout");
+ assert(before===JSON.stringify([...m.nodes]),"snapshot mutated map");
+ const cropped=fixture(8);
+ cropped.nodes.get("7").text="OFFSCREEN";cropped.nodes.get("7").x=10000;
+ const area=await e.scene({...opts,scope:"view"},signal,{...cropped,panX:700,panY:500});
+ assert(area.count>0 && area.count<8 && !area.group.textContent.includes("OFFSCREEN"),"viewport content");
+ const print={...opts,mode:"print",paper:"A4",grid:true};
+ const multi={...opts,mode:"multi",paper:"A4"};
+ const sample=await e.scene(opts,signal,fixture(8));
+ for(const o of [print,multi]){
+  const pp=e.pages(sample,o);
+  assert(o===print?pp.length===1:pp.length>1,"paper pagination");
+  download(await e.pdf(sample,o,signal),o.mode+".pdf");
+ }
+ let blocked=false;
+ try{e.pages({...sample,bounds:{...sample.bounds,w:1e6}},multi);}catch(err){blocked=/250/.test(err.message);}
+ assert(blocked,"250 page guard");
+ const c=new AbortController();c.abort();
+ await e.scene(opts,c.signal,m).then(()=>{throw Error("cancel");},err=>assert(err.name==="AbortError","abort"));
+ const emoji=fixture(8);emoji.nodes.get("0").text="😀";
+ const unsupported=await e.scene(opts,signal,emoji);
+ await e.pdf(unsupported,opts,signal).then(()=>{throw Error("missing glyph");},err=>assert(/PNG/.test(err.message),"glyph alternative"));
+ log.textContent+="PASS expanded layout, print, tiles, cancellation, limits, missing glyphs\n";
+ }catch(err){log.textContent+="FAIL "+err.message+" "+err.stack;}finally{run.disabled=false;}
+};
+</script>

@@ -14,7 +14,7 @@
   <meta name="theme-color" content="#f5f1eb">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="UNI Maps">
-  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <link rel="stylesheet" href="./vendor/uni.css">
   <style>
     :root {
       --neutral-50: #FAFAFA;
@@ -771,12 +771,14 @@ body.uni-exporting .zoom-controls,body.uni-intro-open .zoom-controls{visibility:
   #uniPanelToggle{touch-action:manipulation}
 }
 
-</style></head>
+</style>
+  <link rel="stylesheet" href="./export.css">
+</head>
 <body>
 <div id="uniApp" class="h-full w-full flex">
   <aside id="uniEditorPanel" class="panel w-[390px] max-w-[48vw] min-w-[310px] p-4 overflow-y-auto">
     <h1 class="text-2xl font-semibold text-[#404040]">🦅 Уни-карты</h1>
-    <p class="text-xs text-[#737373] mt-0.5">by @elizarayd • версия "Lola"</p>
+    <p class="text-xs text-[#737373] mt-0.5">by @elizarayd • Lola · Экспорт 2.0</p>
     <p class="mt-1 text-sm text-[#525252]">Структурируйте мысли — строго, чисто, со вкусом.</p>
 
     <label class="block mt-4 text-sm font-semibold text-[#404040]">📝 Конспект / текст</label>
@@ -1026,7 +1028,7 @@ body.uni-exporting .zoom-controls,body.uni-intro-open .zoom-controls{visibility:
       <li>Двойной клик по узлу — редактирование текста с форматированием B/I/U</li>
       <li>Панель навигации: Collapse / Expand — свернуть ветвь; Focus — изучить только выбранную ветвь; Overview — вернуться к карте.</li>
       <li>Selected notes — заметки выбранного узла; Hide notes — только структура. Tree / Radial / Clusters / Outline — автоматические раскладки; Manual — свободное расположение.</li>
-      <li>Fit — показать видимую область целиком. JSON сохраняет всю карту, PNG/PDF — видимую часть.</li>
+      <li>Fit — показать видимую область целиком. JSON сохраняет редактируемую карту. Кнопка «Экспорт» создаёт PDF, PNG или SVG для всей карты, видимых узлов, ветки или экрана.</li>
       <li><strong>Новое!</strong> Кнопка «📝 Текст» — создаёт свободный текстовый блок без фона</li>
       <li><strong>Новое!</strong> Кнопки A+/A- рядом с B/I/U меняют размер шрифта (8-128pt)</li>
       <li>Ctrl/Cmd + / - для изменения размера шрифта, Ctrl+0 для сброса</li>
@@ -1115,6 +1117,7 @@ function saveMapToLocalStorage() {
   try {
     const mapData = {
       nodes: [],
+      sourceText: sourceInput.value,
       rootId: state.rootId,
       noteMode: state.noteMode,
       layoutMode: state.layoutMode,
@@ -1160,10 +1163,10 @@ function loadMapFromLocalStorage() {
   
   try {
     const mapData = JSON.parse(saved);
-    if (!mapData.nodes || !mapData.nodes.length) return false;
-    
-    // Очищаем текущую карту
-    clearMapData();
+    if (!Array.isArray(mapData.nodes)) return false;
+    // At startup the model is empty. Rendering a cleared map here would overwrite
+    // the user's only autosave before the previous map is restored.
+    sourceInput.value = typeof mapData.sourceText === "string" ? mapData.sourceText : "";
     
     // Восстанавливаем палитру
     if (mapData.userPalette) {
@@ -3749,17 +3752,17 @@ function uniExportReady(blob,filename,limited) {
   modal.setAttribute("aria-modal","true");
   modal.setAttribute("aria-label","Файл готов");
   modal.style.cssText="position:fixed;inset:0;z-index:1100;display:grid;place-items:center;background:rgba(0,0,0,.45);padding:16px;";
-  modal.innerHTML='<div style="background:white;color:#262626;width:min(100%,360px);padding:22px;border-radius:22px;display:grid;gap:12px;box-shadow:0 12px 40px #0003;"><strong style="font-size:20px">Файл готов</strong><p id="uniExportInfo" style="font-size:14px;overflow-wrap:anywhere;margin:0"></p><button id="uniExportShare" type="button" style="min-height:48px;background:#404040;color:white;border:0;border-radius:12px;font-weight:600">Сохранить / Поделиться</button><a id="uniExportDownload" style="display:block;text-align:center;padding:12px;border:1px solid #bbb;border-radius:12px;color:#262626" >Скачать файл</a><a id="uniExportPreview" target="_blank" rel="noopener" style="text-align:center;padding:8px;color:#444;text-decoration:underline">Открыть файл</a><button type="button" id="uniExportClose" style="min-height:42px;border:0;border-radius:12px;background:#eee;color:#262626">Закрыть</button></div>';
+  modal.innerHTML='<div style="background:white;color:#262626;width:min(100%,360px);padding:22px;border-radius:22px;display:grid;gap:12px;box-shadow:0 12px 40px #0003;"><strong style="font-size:20px">Файл готов</strong><p id="uniExportInfo" style="font-size:14px;overflow-wrap:anywhere;margin:0"></p><button id="uniExportShare" type="button" style="min-height:48px;background:#254c39;color:white;border:0;border-radius:12px;font-weight:600">Сохранить / Поделиться</button><a id="uniExportDownload" style="display:block;text-align:center;padding:12px;border:1px solid #bbb;border-radius:12px;color:#262626" >Скачать файл</a><a id="uniExportPreview" target="_blank" rel="noopener" style="text-align:center;padding:8px;color:#444;text-decoration:underline">Открыть файл</a><button type="button" id="uniExportClose" style="min-height:42px;border:0;border-radius:12px;background:#eee;color:#262626">Закрыть</button></div>';
   const query=id=>modal.querySelector("#"+id);
   const info=query("uniExportInfo");
-  info.textContent=filename+" · "+(blob.size/1024/1024).toFixed(2)+" МБ"+(limited?" · Размер адаптирован к памяти устройства.":"");
+  info.textContent=filename+" · "+(blob.size<1048576?Math.ceil(blob.size/1024)+" КБ":(blob.size/1048576).toFixed(1)+" МБ")+(limited?" · Размер адаптирован к памяти устройства.":"");
   const download=query("uniExportDownload");
   download.href=url; download.download=filename;
   query("uniExportPreview").href=url;
   const share=query("uniExportShare");
   let file=null,canShare=false;
   try {
-    file=new File([blob],filename,{type:blob.type});
+    file=new File([blob],filename,{type:blob.type.split(";")[0]});
     canShare=!!navigator.share && !!navigator.canShare && navigator.canShare({files:[file]});
   } catch(e){}
   share.hidden=!canShare;
@@ -3769,17 +3772,22 @@ function uniExportReady(blob,filename,limited) {
     try { await navigator.share({files:[file]}); setStatus("Файл передан в меню сохранения."); }
     catch(error){if(error.name!=="AbortError") info.textContent="Не удалось открыть меню. Используйте «Скачать файл» или «Открыть файл».";}
   };
-  const close=()=>{modal.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);};
+  if(uniExportAppleMobile()){
+    const hint=document.createElement("p");
+    hint.style.cssText="font-size:14px;color:#444;margin:0";
+    hint.textContent=canShare?"Нажмите «Сохранить / Поделиться» и выберите «Сохранить в Файлы».":"Если загрузка не началась, откройте файл и выберите «Поделиться» → «Сохранить в Файлы».";
+    info.after(hint);
+  }
+  const close=()=>{
+    modal.remove();
+    const sheet=document.getElementById("uniExportV2");
+    if(sheet){sheet.inert=false;sheet.querySelector("[data-export]").focus({preventScroll:true});}
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+  };
   query("uniExportClose").onclick=close;
   download.onclick=()=>setStatus("Файл готов к скачиванию.");
-  if(uniExportAppleMobile() || navigator.standalone || matchMedia("(display-mode: standalone)").matches) {
-    document.body.appendChild(modal);
-    (canShare?share:download).focus();
-  } else {
-    document.body.appendChild(modal);
-    download.click();
-    close();
-  }
+  document.body.appendChild(modal);
+  (canShare?share:download).focus();
 }
 
 async function uniExportRun({transparent=false,ratio=3,pdf=false}={}) {
@@ -3817,51 +3825,13 @@ function exportPNGHQ_Transparent(){return uniExportRun({transparent:true,ratio:5
 function exportPDF(){return uniExportRun({pdf:true});}
 
 function addExportButton() {
-  const oldBtn = document.getElementById('exportContainer');
-  if (oldBtn) oldBtn.remove();
-  const container = document.createElement('div');
-  container.id = 'exportContainer';
-  container.style.cssText = 'position:fixed;top:20px;right:20px;z-index:100;background:#404040;border-radius:40px;box-shadow:0 4px 12px rgba(0,0,0,0.15);';
-  const btn = document.createElement('button');
-  btn.innerHTML = '💻➡️ Экспорт';
-  btn.style.cssText = 'background:transparent;border:none;padding:12px 20px;color:white;font-size:15px;font-weight:600;cursor:pointer;';
-  const dropdown = document.createElement('div');
-  dropdown.style.cssText = 'position:absolute;top:100%;right:0;margin-top:8px;background:white;border-radius:16px;box-shadow:0 8px 25px rgba(0,0,0,0.15);min-width:220px;display:none;z-index:101;';
-
-  dropdown.innerHTML = `
-  <div style="padding:8px 0;">
-    <div class="export-item" data-type="png-hq-colored" style="padding:12px 16px;cursor:pointer;color:#262626;">
-      <span>🎨</span> PNG HQ (цветной фон)
-    </div>
-    <div class="export-item" data-type="png-hq-transparent" style="padding:12px 16px;cursor:pointer;color:#262626;">
-      <span>🔲</span> PNG HQ (прозрачный фон)
-    </div>
-    <div class="export-item" data-type="pdf" style="padding:12px 16px;cursor:pointer;color:#262626;">
-      <span>📄</span> PDF (с фоном)
-    </div>
-  </div>
-`;
-  dropdown.querySelector('[data-type="png-hq-colored"]').onclick = () => {
-  dropdown.style.display = 'none';
-  isOpen = false;
-  exportPNGHQ_Colored();
-};
-dropdown.querySelector('[data-type="png-hq-transparent"]').onclick = () => {
-  dropdown.style.display = 'none';
-  isOpen = false;
-  exportPNGHQ_Transparent();
-};
-dropdown.querySelector('[data-type="pdf"]').onclick = () => {
-  dropdown.style.display = 'none';
-  isOpen = false;
-  exportPDF();
-};
-  let isOpen = false;
-  btn.onclick = (e) => { e.stopPropagation(); isOpen = !isOpen; dropdown.style.display = isOpen ? 'block' : 'none'; };
-  document.addEventListener('click', (e) => { if (!container.contains(e.target)) { dropdown.style.display = 'none'; isOpen = false; } });
-  container.appendChild(btn);
-  container.appendChild(dropdown);
-  document.body.appendChild(container);
+  document.getElementById("exportContainer")?.remove();
+  const container=document.createElement("div");container.id="exportContainer";
+  container.style.cssText="position:fixed;top:20px;right:20px;z-index:100;background:#404040;border-radius:40px;box-shadow:0 4px 12px #0002";
+  const btn=document.createElement("button");btn.textContent="↗ Экспорт";
+  btn.style.cssText="background:transparent;border:none;padding:12px 20px;color:white;font-size:15px;font-weight:600;cursor:pointer";
+  btn.onclick=()=>window.UniExportV2?window.UniExportV2.open():alert("Модуль экспорта ещё не загрузился. Обновите страницу с доступом к интернету.");
+  container.append(btn);document.body.append(container);
 }
 
 // ========== ИНИЦИАЛИЗАЦИЯ ==========
@@ -3874,13 +3844,29 @@ uniBindTools();
 addSaveLoadButtons();
 
 // Пытаемся загрузить автосохранение, если нет — создаём карту по умолчанию
-if (!loadMapFromLocalStorage()) {
+const uniFirstVisit = localStorage.getItem("uni_map_autosave") === null;
+if (uniFirstVisit) {
   try {
+  sourceInput.value = `@MAIN| Подготовка запуска проекта
+@1| Цели
+@1.1| Что нужно достичь за 3 месяца
+@1.2| Какие метрики успеха
+@2| План работ
+@2.1| Исследование
+@2.2| Разработка
+@2.3| Тестирование
+@3| Риски
+@3.1| Ограничения по времени
+@3.2| Ограничения по бюджету`;
     buildFromStrict(parseStrictSyntax(sourceInput.value));
+    state.layoutMode="tree";
+    uniReflowIfActive();render();
     setStatus("🦅 Карта готова! Выбирайте цвета и форму элементов.");
   } catch (error) {
     setStatus(error.message, true);
   }
+} else if (!loadMapFromLocalStorage()) {
+  setStatus("Не удалось восстановить карту. Исходная копия осталась в хранилище.",true);
 }
 
 buildStructuredBtn.addEventListener("click", () => {
@@ -4021,6 +4007,7 @@ document.addEventListener("focusin", e => {
   }
 });
 window.addEventListener("keydown", e => {
+  if(document.getElementById("uniExportV2")||document.getElementById("uniExportReady")) return;
   if (document.activeElement?.tagName === "INPUT" || document.activeElement?.tagName === "TEXTAREA") return;
   if (e.key === "+" || e.key === "=" || e.code === "NumpadAdd") { e.preventDefault(); zoomBy(1.16); }
   if (e.key === "-" || e.code === "NumpadSubtract") { e.preventDefault(); zoomBy(1 / 1.16); }
@@ -4062,22 +4049,6 @@ window.addEventListener("keydown", e => {
 
 
 });
-
-// Убираем старый sourceInput.value и buildFromStrict, потому что они уже вызваны выше
-// sourceInput.value оставляем, но не вызываем buildFromStrict повторно
-if (!sourceInput.value || sourceInput.value === "") {
-  sourceInput.value = `@MAIN| Подготовка запуска проекта
-@1| Цели
-@1.1| Что нужно достичь за 3 месяца
-@1.2| Какие метрики успеха
-@2| План работ
-@2.1| Исследование
-@2.2| Разработка
-@2.3| Тестирование
-@3| Риски
-@3.1| Ограничения по времени
-@3.2| Ограничения по бюджету`;
-}
 
 document.body.style.overflow = 'hidden';
 document.body.style.position = 'fixed';
@@ -4571,7 +4542,14 @@ initTemplates();
 addStickerButtonToUI();
 
 </script>
-<script>if ('serviceWorker' in navigator) window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(console.error));</script>
+<script src="./vendor/jspdf.umd.min.js"></script>
+<script src="./vendor/svg2pdf.umd.min.js"></script>
+<script src="./vendor/noto-sans.js"></script>
+<script src="./vendor/noto-sans-bold.js"></script>
+<script src="./vendor/noto-sans-italic.js"></script>
+<script src="./vendor/noto-sans-bolditalic.js"></script>
+<script src="./export-engine-v2.js"></script>
+<script>if (location.protocol !== "file:" && 'serviceWorker' in navigator) window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(console.error));</script>
 <script>
 (()=>{
   const panel=document.getElementById("uniEditorPanel"),btn=document.getElementById("uniPanelToggle"),app=document.getElementById("uniApp"),backdrop=document.getElementById("uniDrawerBackdrop"),mobile=matchMedia("(max-width:700px)");
@@ -4589,6 +4567,7 @@ addStickerButtonToUI();
   function adapt(){setHidden(mobile.matches);uniSetCompact(mobile.matches);}
   if(mobile.addEventListener)mobile.addEventListener("change",adapt);else mobile.addListener(adapt);
   adapt();
+  if(uniFirstVisit)requestAnimationFrame(()=>{uniFit();autoSave();});
   requestAnimationFrame(uniPositionChrome);
 })();
 </script></body>
