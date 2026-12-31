@@ -16,23 +16,35 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-save playwright
+      - run: node --test tests/*.test.cjs
+      - run: npm install --no-save playwright @tailwindcss/cli@4 tailwindcss@4
+      - name: Prepare offline stylesheet
+        run: |
+          mkdir -p test-results
+          echo '@import "tailwindcss" source(none); @source "../index.html";' > test-results/styles.src.css
+          npx @tailwindcss/cli -i test-results/styles.src.css -o test-results/uni.css --minify
+          cp node_modules/tailwindcss/LICENSE test-results/LICENSE-tailwindcss.txt
       - run: npx playwright install --with-deps chromium webkit
       - run: python3 -m http.server 8765 > /tmp/uni-http.log 2>&1 &
       - run: node tests/export-browser.cjs
       - name: Verify actual PDF text and rasterize a sample at 4x
+        if: always()
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y poppler-utils
           for engine in chromium webkit; do
-            file="test-results/$engine-fixture-8-grid.pdf"
-            pdftotext -layout "$file" "test-results/$engine-extracted.txt"
-            grep -q 'Узел' "test-results/$engine-extracted.txt"
-            grep -q 'English' "test-results/$engine-extracted.txt"
-            grep -q 'ə' "test-results/$engine-extracted.txt"
-            pdfimages -list "$file" > "test-results/$engine-images.txt"
-            test "$(wc -l < "test-results/$engine-images.txt")" -eq 2
-            pdftoppm -f 1 -l 1 -r 288 -png "$file" "test-results/$engine-zoom400"
+            for file in test-results/"$engine"-*.pdf; do
+              pdfimages -list "$file" > "${file%.pdf}-images.txt"
+              test "$(wc -l < "${file%.pdf}-images.txt")" -eq 2
+              pdftotext -layout "$file" "${file%.pdf}-text.txt"
+              grep -q 'English' "${file%.pdf}-text.txt"
+              grep -q 'ə ʃ ʒ ɪ' "${file%.pdf}-text.txt"
+              grep -Eq 'Узел|Фонетика' "${file%.pdf}-text.txt"
+              echo "PASS $file Cyrillic, IPA, zero raster images"
+            done
+            grep -q 'Конец' "test-results/$engine-editor-text.txt"
+            pdftoppm -f 1 -l 1 -r 288 -png "test-results/$engine-fixture-8-grid.pdf" "test-results/$engine-zoom400"
+            pdftoppm -f 1 -l 1 -r 288 -png "test-results/$engine-editor.pdf" "test-results/$engine-map400"
           done
       - uses: actions/upload-artifact@v4
         if: always()

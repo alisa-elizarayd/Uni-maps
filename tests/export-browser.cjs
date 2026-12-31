@@ -1,55 +1,179 @@
 const {chromium,webkit}=require('playwright');
 const fs=require('node:fs/promises');
 const assert=require('node:assert/strict');
+const base='http://127.0.0.1:8765/';
+const result=(name,file)=>'test-results/'+name+'-'+file;
+const source=[
+ '@MAIN| Фонетика',
+ '@1| <b>English</b>',
+ '@1.1| /ə ʃ ʒ ɪ/',
+ '@1.2| <i>Vowels</i>',
+ '@NOTE:1.2| Строка первая\\nСтрока вторая\\n'+('Проверка длинного текста. '.repeat(9))+'Конец',
+ '@2| <u>Гласные</u>',
+ '@2.1| <b><i>Vokale</i></b>',
+ '@COLLAPSE:1'
+].join('\n');
+
+async function fixtures(page,name){
+ await page.goto(base+'tests/export-v2.html');
+ await page.locator('#run').click();
+ await page.waitForFunction(()=>!document.querySelector('#run').disabled,null,{timeout:420000});
+ const log=await page.locator('#log').innerText();
+ console.log(name,log);
+ await fs.writeFile(result(name,'fixtures.txt'),log);
+ // Transfer blobs as base64 instead of hundreds of thousands of JS numbers.
+ const files=await page.locator('#files a').evaluateAll(async links=>Promise.all(links.map(async a=>{
+  const blob=await (await fetch(a.href)).blob();
+  const data=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(blob);});
+  return {name:a.download,data:data.split(',')[1]};
+ })));
+ for(const f of files)await fs.writeFile(result(name,f.name),Buffer.from(f.data,'base64'));
+ assert(!log.includes('FAIL'),log);
+ assert.equal((log.match(/PASS /g)||[]).length,7);
+}
+
+async function makeFile(page,format,shot){
+ const modal=page.locator('#uniExportV2');
+ await modal.locator('[data-format="'+format+'"]').click();
+ const submit=modal.locator('[data-export]');
+ await page.waitForFunction(()=>document.querySelector('[data-export]:enabled,.ex-error'));
+ const status=await modal.locator('[data-info]').innerText();
+ assert(await submit.isEnabled(),status);
+ if(shot)await page.screenshot({path:shot});
+ await submit.click();
+ await page.waitForFunction(()=>document.querySelector('#uniExportDownload,.ex-error'));
+ assert(await page.locator('#uniExportDownload').count(),await modal.locator('[data-info]').innerText());
+ return status;
+}
+async function download(page,name,format,tag){
+ const status=await makeFile(page,format,tag&&result(name,tag+'.png'));
+ const [file]=await Promise.all([page.waitForEvent('download'),page.locator('#uniExportDownload').click()]);
+ const suffix=format.toLowerCase(),path=result(name,'editor.'+suffix);
+ assert(file.suggestedFilename().endsWith('.'+suffix));
+ await file.saveAs(path);
+ const data=await fs.readFile(path);
+ if(format==='PDF')assert.equal(data.toString('ascii',0,4),'%PDF');
+ if(format==='PNG')assert.equal(data.toString('ascii',1,4),'PNG');
+ if(format==='SVG')assert(data.toString().includes('Фонетика'));
+ console.log(name,'PASS download',format,data.length,status);
+ await page.locator('#uniExportClose').click();
+}
+async function editor(page,name){
+ await page.goto(base);
+ await page.locator('#uniIntroX').click();
+ const nodes=page.locator('#nodesLayer .node');
+ assert.equal(await nodes.count(),11,'first map');
+ await page.screenshot({path:result(name,'first-open.png')});
+ const panel=page.locator('#uniPanelToggle');
+ for(const expanded of [false,true]){
+  await panel.click();
+  assert.equal(await panel.getAttribute('aria-expanded'),String(expanded));
+  assert.equal(await page.locator('#uniEditorPanel').isVisible(),expanded);
+ }
+ await page.locator('#sourceInput').fill(source);
+ await page.locator('#buildStructured').click();
+ assert.equal(await nodes.count(),4,'collapsed import');
+ await page.locator('#uniViewExpandAll').click();
+ assert.equal(await nodes.count(),7,'expand imported notes');
+ for(const layout of ['radial','clusters','outline','tree']){
+  await page.locator('#uniViewLayout').selectOption(layout);
+  assert.equal(await nodes.count(),7);
+ }
+ for(const style of ['original','straight','smooth','orthogonal','rounded','dotted']){
+  await page.locator('#uniLineStyle').selectOption(style);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('uni_connection_style')),style);
+  assert.equal(await page.locator('#edges path').count(),6);
+ }
+ const zoom=await page.locator('#uniZoomLevel').innerText();
+ await page.locator('#zoomIn').click();
+ assert.notEqual(await page.locator('#uniZoomLevel').innerText(),zoom);
+ await page.locator('#zoomOut').click();
+ await page.locator('#uniViewFit').click();
+ await page.reload();
+ assert.equal(await page.locator('#sourceInput').inputValue(),source);
+ assert.equal(await page.locator('#uniLineStyle').inputValue(),'dotted');
+ assert.equal(await nodes.count(),7);
+ await page.screenshot({path:result(name,'map.png')});
+ const saved=()=>page.evaluate(()=>localStorage.getItem('uni_map_autosave'));
+ const before=await saved();
+ await page.locator('#exportContainer button').click();
+ await download(page,name,'PDF','pdf-sheet');
+ await download(page,name,'PNG','png-sheet');
+ await download(page,name,'SVG');
+ const modal=page.locator('#uniExportV2');
+ await modal.locator('[name=scope]').selectOption('branch');
+ await modal.locator('.ex-error').waitFor();
+ await modal.locator('[name=scope]').selectOption('view');
+ await modal.locator('[data-export]:enabled').waitFor();
+ await page.keyboard.press('Escape');
+ assert.equal(await modal.count(),0);
+ assert.equal(await nodes.count(),7);
+ assert.equal(await saved(),before,'export must not mutate autosave');
+ console.log(name,'PASS editor onboarding, import, fold, 4 layouts, 6 line styles, hide/show, zoom, restore, scopes, unchanged autosave');
+}
+async function mobile(page,name){
+ // This checks the Web Share call with a mock, not an actual iOS share sheet.
+ await page.addInitScript(()=>{
+  Object.defineProperty(navigator,'canShare',{value:data=>data.files[0] instanceof File});
+  Object.defineProperty(navigator,'share',{value:async data=>{
+   const f=data.files[0];window.shared=[f.name,f.type,f.size,navigator.userActivation?.isActive];
+  }});
+ });
+ await page.goto(base);
+ await page.locator('#uniIntroX').tap();
+ assert(!await page.locator('#uniEditorPanel').isVisible());
+ await page.locator('#uniPanelToggle').tap();
+ assert(await page.locator('#uniEditorPanel').isVisible());
+ await page.locator('#uniPanelToggle').tap();
+ await page.locator('#exportContainer button').tap();
+ const modal=page.locator('#uniExportV2');
+ await modal.locator('[data-format="PNG"]').tap();
+ await modal.locator('[name=quality]').selectOption('custom');
+ await modal.locator('[name=ratio]').fill('8');
+ await modal.locator('.ex-error').waitFor();
+ assert(await modal.locator('[data-export]').isDisabled());
+ await modal.locator('[name=quality]').selectOption('auto');
+ const status=await makeFile(page,'PNG',result(name,'phone.png'));
+ await page.screenshot({path:result(name,'save.png')});
+ await page.locator('#uniExportShare').tap();
+ const shared=await page.evaluate(()=>window.shared);
+ assert(shared?.[0].endsWith('.png')&&shared[1]==='image/png'&&shared[2]>500&&shared[3]!==false,JSON.stringify(shared));
+ await page.locator('#uniExportClose').tap();
+ await modal.locator('[data-close]').tap();
+ console.log(name,'PASS touch 390x844, mobile limit, auto, Web Share mock',shared,status);
+ if(await page.evaluate(()=>'serviceWorker' in navigator)){
+  await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);
+  await page.context().setOffline(true);
+  await page.reload();
+  await page.locator('#exportContainer button').tap();
+  await makeFile(page,'PDF',result(name,'offline.png'));
+  console.log(name,'PASS service worker offline reload and PDF');
+ }else console.log(name,'Service worker API unavailable in this automation context');
+}
+
 (async()=>{
  await fs.mkdir('test-results',{recursive:true});
  let failed=false;
  for(const [name,type] of Object.entries({chromium,webkit})){
   const browser=await type.launch({headless:true});
-  try{
-   const page=await browser.newPage({viewport:{width:1024,height:768},deviceScaleFactor:2});
+  for(const test of [fixtures,editor,mobile]){
+   const page=await browser.newPage(test===mobile?{viewport:{width:390,height:844},hasTouch:true,isMobile:true,
+    userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'}:
+    {viewport:{width:1280,height:850},deviceScaleFactor:1});
+   page.setDefaultTimeout(25000);
    const pageErrors=[];
    page.on('pageerror',e=>{pageErrors.push(String(e));console.error(name,'PAGE ERROR',e);});
-   page.on('console',m=>{if(m.type()==='error')console.error(name,m.text());});
-   await page.goto('http://127.0.0.1:8765/tests/export-v2.html',{waitUntil:'load',timeout:90000});
-   await page.locator('#run').click({timeout:90000});
-   await page.waitForFunction(()=>document.querySelector('#run').disabled===false,{},{timeout:420000});
-   const app=page.frameLocator('#app');
-   await app.locator('#closeIntroBtn').evaluate(el=>el.click());
-   await app.locator('#sourceInput').fill('@MAIN| Regression root\n@1| Regression branch');
-   await app.locator('#buildStructured').evaluate(el=>el.click());
-   await page.waitForFunction(()=>(document.querySelector('#app')?.contentWindow?.document?.querySelectorAll('.node').length||0)>=2,{},{timeout:90000});
-   const initialNodes=await app.locator('.node').count();
-   await app.locator('#uniPanelToggle').evaluate(el=>el.click());
-   assert.equal(await app.locator('#uniEditorPanel').evaluate(el=>el.hidden),true,'panel should hide');
-   assert.equal(await app.locator('#uniPanelToggle').getAttribute('aria-expanded'),'false','panel toggle state');
-   await app.locator('#uniPanelToggle').evaluate(el=>el.click());
-   assert.equal(await app.locator('#uniEditorPanel').evaluate(el=>el.hidden),false,'panel should show');
-   const line=app.locator('#uniLineStyle');
-   const initialLine=await line.inputValue();
-   await line.selectOption('dotted');
-   assert.equal(await app.locator('body').evaluate(el=>localStorage.getItem('uni_connection_style')),'dotted','line style persistence');
-   await line.selectOption(initialLine);
-   const initialZoom=await app.locator('#uniZoomLevel').innerText();
-   await app.locator('#zoomIn').evaluate(el=>el.click());
-   assert.notEqual(await app.locator('#uniZoomLevel').innerText(),initialZoom,'zoom in');
-   await app.locator('#zoomOut').evaluate(el=>el.click());
-   await app.locator('#exportContainer button').evaluate(el=>el.click());
-   await page.waitForFunction(()=>document.querySelector('#app')?.contentWindow?.document?.querySelector('#uniExportV2'));
-   await app.locator('#uniExportV2 [data-preview]').evaluate(el=>el.click());
-   await page.waitForFunction(()=>{const d=document.querySelector('#app')?.contentWindow?.document;return /elements/.test(d?.querySelector('#uniExportV2 [data-info]')?.textContent||'');});
-   assert.equal(await app.locator('.node').count(),initialNodes,'export must not alter editor nodes');
-   await app.locator('#uniExportV2 [data-close]').evaluate(el=>el.click());
-   const log=await page.locator('#log').innerText();
-   console.log(name,log);
-   await fs.writeFile('test-results/'+name+'.txt',log);
-   await page.screenshot({path:'test-results/'+name+'.png',fullPage:true});
-   const files=await page.locator('#files a').evaluateAll(async links=>Promise.all(links.map(async a=>({name:a.download,bytes:Array.from(new Uint8Array(await (await fetch(a.href)).arrayBuffer()))}))));
-   for(const f of files)await fs.writeFile('test-results/'+name+'-'+f.name,Buffer.from(f.bytes));
-   assert(!log.includes('FAIL'),log);
-   assert.equal((log.match(/PASS /g)||[]).length,6);
-   assert.deepEqual(pageErrors,[],name+' uncaught browser errors');
-  }catch(e){failed=true;console.error(name,e);}finally{await browser.close();}
+   page.on('console',m=>{if(m.type()==='error')console.error(name,m.text().slice(0,200));});
+   try{
+    await test(page,name);
+    assert.deepEqual(pageErrors,[],name+' uncaught browser errors');
+   }catch(e){
+    failed=true;
+    console.error(name,test.name,e);
+    await page.screenshot({path:result(name,test.name+'-error.png')}).catch(()=>{});
+   }finally{await page.close();}
+  }
+  await browser.close();
  }
  if(failed)process.exitCode=1;
 })().catch(e=>{console.error(e);process.exitCode=1;});
